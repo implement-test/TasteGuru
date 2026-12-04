@@ -16,6 +16,31 @@ export const PRICE_MAX = 10_000_000
 export const UPLOAD_MAX_BYTES = 3 * 1024 * 1024
 export const UPLOAD_TYPES = ['image/webp', 'image/jpeg', 'image/png'] as const
 
+export const TAG_NAME_MAX = 20
+export const MAX_TAGS_PER_FOOD = 10
+export const TAG_COLORS = ['mint', 'peach', 'lavender', 'butter', 'pink', 'plain'] as const
+export type TagColor = (typeof TAG_COLORS)[number]
+export const TAG_COLOR_LABEL: Record<TagColor, string> = {
+  mint: '민트',
+  peach: '복숭아',
+  lavender: '라벤더',
+  butter: '버터',
+  pink: '분홍',
+  plain: '기본',
+}
+
+export interface Tag {
+  id: string
+  name: string
+  color: TagColor
+}
+
+/** 태그 관리·고르기용 */
+export interface TagItem extends Tag {
+  foodCount: number
+  canEdit: boolean
+}
+
 export interface TasteAttribute {
   id: string
   name: string
@@ -39,7 +64,17 @@ export interface FoodSummary {
   avgOverall: number | null
   ratingCount: number
   myOverall: number | null
+  tags: Tag[]
   createdAt: number
+}
+
+/** 내 평가 모아보기 항목 */
+export interface MyRatingItem {
+  food: FoodSummary
+  overall: number
+  scores: Record<string, number>
+  memo: string | null
+  updatedAt: number
 }
 
 export interface AttributeStat {
@@ -71,6 +106,7 @@ export interface FoodDetail {
   createdAt: number
   updatedAt: number
   images: FoodImage[]
+  tags: Tag[]
   avgOverall: number | null
   ratingCount: number
   attributeStats: AttributeStat[]
@@ -89,6 +125,8 @@ export interface FoodInput {
   source?: FoodSource
   /** 쇼핑몰 이미지 주소 (URL 가져오기 결과) */
   externalImages?: string[]
+  /** 붙일 태그 id (등록할 때만) */
+  tagIds?: string[]
 }
 
 export interface RatingInput {
@@ -174,8 +212,40 @@ export function validateFoodInput(raw: unknown, partial = false): Validated<Part
     }
     out.externalImages = r.externalImages
   }
+  if (r.tagIds !== undefined) {
+    const ids = validateTagIds(r.tagIds)
+    if (!ids) return { ok: false, message: `태그는 ${MAX_TAGS_PER_FOOD}개까지 붙일 수 있어요.` }
+    out.tagIds = ids
+  }
   const kind = out.kind
   if (!partial && kind === 'delivery' && !out.storeName) return { ok: false, message: '배달 메뉴는 가게 이름을 입력해 주세요.' }
+  return { ok: true, value: out }
+}
+
+/** 태그 id 목록 검증 (중복 제거). 형식이 틀리거나 너무 많으면 null */
+export function validateTagIds(v: unknown): string[] | null {
+  if (!Array.isArray(v) || !v.every((x) => typeof x === 'string' && x.length > 0 && x.length <= 64)) return null
+  const ids = [...new Set(v as string[])]
+  return ids.length <= MAX_TAGS_PER_FOOD ? ids : null
+}
+
+export const isTagColor = (v: unknown): v is TagColor => (TAG_COLORS as readonly unknown[]).includes(v)
+
+/** 태그 입력 검증. partial이면 수정용 */
+export function validateTagInput(raw: unknown, partial = false): Validated<{ name?: string; color?: TagColor }> {
+  if (!raw || typeof raw !== 'object') return { ok: false, message: '입력 형식이 올바르지 않아요.' }
+  const r = raw as Record<string, unknown>
+  const out: { name?: string; color?: TagColor } = {}
+  if (r.name !== undefined || !partial) {
+    const name = str(r.name, TAG_NAME_MAX)
+    if (!name) return { ok: false, message: `태그 이름은 1~${TAG_NAME_MAX}자로 입력해 주세요.` }
+    out.name = name.replace(/^#+/, '').trim() || undefined
+    if (!out.name) return { ok: false, message: `태그 이름은 1~${TAG_NAME_MAX}자로 입력해 주세요.` }
+  }
+  if (r.color !== undefined) {
+    if (!isTagColor(r.color)) return { ok: false, message: '태그 색이 올바르지 않아요.' }
+    out.color = r.color
+  }
   return { ok: true, value: out }
 }
 

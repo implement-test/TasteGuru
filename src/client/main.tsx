@@ -13,8 +13,10 @@ import { FoodNewPage } from './pages/FoodNewPage'
 import { HomePage } from './pages/HomePage'
 import { InvitePage } from './pages/InvitePage'
 import { LoginPage } from './pages/LoginPage'
+import { MyRatingsPage } from './pages/MyRatingsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { TagsPage } from './pages/TagsPage'
 import './styles.css'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } })
@@ -33,7 +35,8 @@ const router = createBrowserRouter([
           { path: 'foods/:id', element: <FoodDetailPage /> },
           { path: 'foods/:id/edit', element: <FoodEditPage /> },
           { path: 'compare', element: <ComingSoonPage title="묶음 비교" emoji="⚖️" phase="4단계(묶음 비교)" /> },
-          { path: 'my-ratings', element: <ComingSoonPage title="내 평가" emoji="⭐" phase="3단계(태그·목록)" /> },
+          { path: 'my-ratings', element: <MyRatingsPage /> },
+          { path: 'tags', element: <TagsPage /> },
           { path: 'settings', element: <SettingsPage /> },
           { path: 'changelog', element: <ChangelogPage /> },
           { element: <RequireAdmin />, children: [{ path: 'admin', element: <AdminPage /> }] },

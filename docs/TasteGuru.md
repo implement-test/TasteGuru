@@ -36,7 +36,7 @@
 
 ### 핵심 기능 (MVP)
 
-- [ ] 사용자 별로 음식에 평가를 할 수 있음
+- [ ] 사용자 별로 음식에 평가를 할 수 있음 (맛 항목 관리 화면만 남음)
   - 맛에는 맵다, 달다, 짜다 등 다양한 항목이 있으며 일부만 점수를 매길 수도 있음
     - 맛 항목 점수는 강도(0~5)
     - 기본 맛 항목: 단맛, 짠맛, 매운맛, 신맛, 쓴맛, 감칠맛, 느끼함, 식감
@@ -48,9 +48,9 @@
     - 음식 점수 = 종합 점수 평균, 맛 항목은 항목별 평균
     - 평가하지 않은 항목은 평균 계산에서 제외
   - 1인 1평가, 다시 평가하면 덮어씀
-- [ ] 음식 종류는 완제품, 밀키트, 배달 가게 메뉴
+- [x] 음식 종류는 완제품, 밀키트, 배달 가게 메뉴
   - 배달 가게 메뉴는 가게명 입력
-- [ ] 사용자는 각각 계정으로 로그인
+- [x] 사용자는 각각 계정으로 로그인
   - 구글 인증으로 로그인
   - 그룹은 1개만 운영
   - 초대 링크로만 가입 가능, 첫 가입자가 관리자
@@ -60,15 +60,15 @@
   - 예를 들면 '고기 만두 비교' 처럼 특정 주제로 여러 음식을 동시에 비교 가능
   - 이미 있는 음식이면 기존 평점을 가져오고, 새로운 음식을 추가할 수도 있음
   - 음식의 점수는 묶음 비교에서 수정해도 개별 점수도 수정됨
-- [ ] 음식은 다양한 태그로 관리 가능
+- [x] 음식은 다양한 태그로 관리 가능
   - ex) 국/탕, 반찬, 음료, 주류, 아이스크림 등
 - [ ] 최대한 쉽게 음식 정보(사진포함)을 입력할 수 있어야 함
   - 쿠팡, 네이버, 컬리 등 인터넷 사이트에서 음식 대표 이미지 및 정보 가져오기
     - 상품 URL 붙여넣기 시 제품명·대표 이미지·가격·브랜드 자동 추출(컬리·11번가 등), 실패 시 직접 입력
-    - 상품명 검색(API) 입력: 연결부만 구현, API 키 발급 후 연동
+    - 상품명 검색(API) 입력: 네이버 이미지 검색으로 구현(v0.2.5)
   - 음식별로 사진을 최대 5개씩 첨부 가능
     - 음식당 전체 5장(사용자별 아님)
-- [ ] 업데이트 내역 화면
+- [x] 업데이트 내역 화면
   - 버전·날짜·변경 사항 목록
 
 ### 하지 않을 것
@@ -107,12 +107,12 @@
 
 | 서비스 | 키 이름 | 저장 위치 | 발급일 | 만료일 |
 | --- | --- | --- | --- | --- |
-| Google Cloud (OAuth) | Client ID | Workers Secrets, .dev.vars(로컬) | 미발급 | 미발급 |
-| Google Cloud (OAuth) | Client Secret | Workers Secrets, .dev.vars(로컬) | 미발급 | 미발급 |
-| Better Auth | BETTER_AUTH_SECRET | Workers Secrets, .dev.vars(로컬) | 미발급 | 미발급 |
-| NAVER API HUB | Client ID | v0.2.5 재사용 — Workers Secret 재등록 필요 | 2026-12-04 | - |
-| NAVER API HUB | Client Secret | v0.2.5 재사용 — Workers Secret 재등록 필요 | 2026-12-04 | - |
-| Cloudflare | API Token(배포용) | GitHub Actions Secrets | 미발급 | 미발급 |
+| Google Cloud (OAuth) | Client ID | Workers Secrets, .dev.vars(로컬) | 발급됨(운영 사용 중) | - |
+| Google Cloud (OAuth) | Client Secret | Workers Secrets, .dev.vars(로컬) | 발급됨(운영 사용 중) | - |
+| Better Auth | BETTER_AUTH_SECRET | Workers Secrets, .dev.vars(로컬) | 발급됨(운영 사용 중) | - |
+| NAVER API HUB | Client ID | Workers Secrets (2026-12-04 재등록, 사용 중) | 2026-12-04 | - |
+| NAVER API HUB | Client Secret | Workers Secrets (2026-12-04 재등록, 사용 중) | 2026-12-04 | - |
+| Cloudflare | API Token(owlsflow build token) | Workers Builds(Git 연동) | 발급됨 | - |
 
 ## ⑩ 기술/도구
 
