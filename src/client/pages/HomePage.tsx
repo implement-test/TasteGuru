@@ -1,5 +1,5 @@
 import { Plus, Search } from 'lucide-react'
-import { useDeferredValue } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { EmptyState } from '@/client/components/EmptyState'
 import { FoodCard } from '@/client/components/food/FoodCard'
@@ -19,15 +19,39 @@ export function HomePage() {
   const kindParam = params.get('kind')
   const kind = isFoodKind(kindParam) ? kindParam : ''
   const sort = params.get('sort') === 'top' ? 'top' : 'recent'
-  const deferredQ = useDeferredValue(q.trim())
-  const { data: foods, isPending, isError } = useFoods({ q: deferredQ, kind, sort })
+  const { data: foods, isPending, isError } = useFoods({ q: q.trim(), kind, sort })
+
+  // 검색칸은 자체 상태로 두고 주소에는 잠시 뒤 반영한다.
+  // 주소 값을 그대로 value로 쓰면 반영이 한 박자 늦어 한글 조합이 깨진다 (예: '신' → 'ㅅ시신ㅅ시신')
+  const [text, setText] = useState(q)
+  const written = useRef(q)
+  useEffect(() => {
+    // 뒤로 가기 등 바깥에서 주소가 바뀐 경우에만 검색칸을 맞춘다
+    if (q !== written.current) {
+      written.current = q
+      setText(q)
+    }
+  }, [q])
 
   const update = (key: string, value: string) => {
-    const next = new URLSearchParams(params)
-    if (value) next.set(key, value)
-    else next.delete(key)
-    setParams(next, { replace: true })
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (value) next.set(key, value)
+        else next.delete(key)
+        return next
+      },
+      { replace: true },
+    )
   }
+  useEffect(() => {
+    if (text === written.current) return
+    const t = setTimeout(() => {
+      written.current = text
+      update('q', text)
+    }, 300)
+    return () => clearTimeout(t)
+  }, [text])
   const filtered = !!(q || kind)
 
   return (
@@ -46,7 +70,7 @@ export function HomePage() {
 
       <div className="mb-3 relative">
         <Search size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden />
-        <Input type="search" value={q} onChange={(e) => update('q', e.target.value)} placeholder="이름·브랜드·가게로 찾기" aria-label="음식 검색" className="pl-10" />
+        <Input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="이름·브랜드·가게로 찾기" aria-label="음식 검색" className="pl-10" />
       </div>
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
