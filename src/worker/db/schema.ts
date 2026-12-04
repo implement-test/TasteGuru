@@ -1,4 +1,5 @@
-import { foreignKey, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { sql } from 'drizzle-orm'
+import { foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 // 시간은 모두 밀리초 정수(Unix ms)로 저장한다.
 const createdAt = () => integer('created_at', { mode: 'timestamp_ms' }).notNull()
@@ -162,4 +163,34 @@ export const ratingScore = sqliteTable(
     primaryKey({ columns: [t.foodId, t.userId, t.attributeId] }),
     foreignKey({ columns: [t.foodId, t.userId], foreignColumns: [rating.foodId, rating.userId] }).onDelete('cascade'),
   ],
+)
+
+// ── 태그 ──
+export const TAG_COLORS = ['mint', 'peach', 'lavender', 'butter', 'pink', 'plain'] as const
+
+/** 태그. 만들기는 누구나, 이름·색 변경과 삭제는 만든 사람·관리자 (기본 태그는 관리자) */
+export const tag = sqliteTable(
+  'tag',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    color: text('color', { enum: TAG_COLORS }).notNull().default('plain'),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  // 대소문자·앞뒤 공백 무시하고 이름 중복 금지
+  (t) => [uniqueIndex('tag_name_unique').on(sql`lower(${t.name})`)],
+)
+
+export const foodTag = sqliteTable(
+  'food_tag',
+  {
+    foodId: text('food_id')
+      .notNull()
+      .references(() => food.id, { onDelete: 'cascade' }),
+    tagId: text('tag_id')
+      .notNull()
+      .references(() => tag.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.foodId, t.tagId] }), index('food_tag_tag_id_idx').on(t.tagId)],
 )

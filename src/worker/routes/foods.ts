@@ -1,24 +1,28 @@
-import { and, asc, desc, eq, like, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, like, or, sql, type SQL } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { Hono } from 'hono'
 import {
   MAX_IMAGES,
+  MAX_TAGS_PER_FOOD,
   UPLOAD_MAX_BYTES,
   UPLOAD_TYPES,
   isFoodKind,
   validateFoodInput,
   validateRatingInput,
+  validateTagIds,
   type AttributeStat,
   type FoodDetail,
   type FoodImage,
   type FoodSummary,
+  type MyRatingItem,
   type RatingView,
+  type Tag,
   type TasteAttribute,
 } from '../../shared/food'
 import { displayName, fail, isAdmin, type AppEnv, type SessionUser } from '../app'
 import { getDb, schema, type Db } from '../db'
 
-const { food, foodImage, rating, ratingScore, tasteAttribute, user } = schema
+const { food, foodImage, foodTag, rating, ratingScore, tag, tasteAttribute, user } = schema
 
 export const imageSrc = (img: { storage: 'external' | 'r2'; location: string }) =>
   img.storage === 'r2' ? `/api/images/${img.location}` : img.location
@@ -60,27 +64,33 @@ export const foods = new Hono<AppEnv>()
 
 foods.get('/attributes', async (c) => c.json(await activeAttributes(getDb(c.env.DB))))
 
-// 목록: 검색어·종류·정렬
-foods.get('/foods', async (c) => {
-  const db = getDb(c.env.DB)
-  const me = c.get('user')
-  const q = c.req.query('q')?.trim().slice(0, 50)
-  const kind = c.req.query('kind')
-  const sort = c.req.query('sort') === 'top' ? 'top' : 'recent'
+/** 음식별 태그 (D1 바인딩 변수 한도 때문에 나눠서 조회) */
+export async function tagsByFood(db: Db, foodIds: string[]): Promise<Map<string, Tag[]>> {
+  const out = new Map<string, Tag[]>()
+  for (let i = 0; i < foodIds.length; i += 90) {
+    const chunk = foodIds.slice(i, i + 90)
+    const rows = await db
+      .select({ foodId: foodTag.foodId, id: tag.id, name: tag.name, color: tag.color })
+      .from(foodTag)
+      .innerJoin(tag, eq(foodTag.tagId, tag.id))
+      .where(inArray(foodTag.foodId, chunk))
+      .orderBy(asc(tag.name))
+    for (const { foodId, ...t } of rows) {
+      const list = out.get(foodId) ?? []
+      list.push(t)
+      out.set(foodId, list)
+    }
+  }
+  return out
+}
 
-  // 상관 서브쿼리는 별칭으로 테이블을 명시한다 (food_image.id 등과 헷갈리지 않게)
+/** 음식 목록 공통 조회. 상관 서브쿼리는 별칭으로 테이블을 명시한다 (food_image.id 등과 헷갈리지 않게) */
+async function listFoods(db: Db, meId: string, opts: { where?: SQL; sort?: 'recent' | 'top'; limit?: number }): Promise<FoodSummary[]> {
   const avgOverall = sql<number | null>`(select avg(r.overall) from rating r where r.food_id = "food"."id")`
   const ratingCount = sql<number>`(select count(*) from rating r where r.food_id = "food"."id")`
-  const myOverall = sql<number | null>`(select r.overall from rating r where r.food_id = "food"."id" and r.user_id = ${me.id})`
+  const myOverall = sql<number | null>`(select r.overall from rating r where r.food_id = "food"."id" and r.user_id = ${meId})`
   const thumbStorage = sql<'external' | 'r2' | null>`(select fi.storage from food_image fi where fi.food_id = "food"."id" order by fi.position limit 1)`
   const thumbLocation = sql<string | null>`(select fi.location from food_image fi where fi.food_id = "food"."id" order by fi.position limit 1)`
-
-  const filters = []
-  if (q) {
-    const pattern = `%${q.replace(/[%_]/g, (m) => '\\' + m)}%`
-    filters.push(or(sql`${food.name} like ${pattern} escape '\\'`, sql`${food.brand} like ${pattern} escape '\\'`, sql`${food.storeName} like ${pattern} escape '\\'`))
-  }
-  if (isFoodKind(kind)) filters.push(eq(food.kind, kind))
 
   const rows = await db
     .select({
@@ -97,11 +107,15 @@ foods.get('/foods', async (c) => {
       thumbLocation,
     })
     .from(food)
-    .where(filters.length ? and(...filters) : undefined)
-    .orderBy(...(sort === 'top' ? [sql`${avgOverall} is null`, desc(avgOverall), desc(ratingCount)] : []), desc(food.createdAt))
-    .limit(200)
+    .where(opts.where)
+    .orderBy(...(opts.sort === 'top' ? [sql`${avgOverall} is null`, desc(avgOverall), desc(ratingCount)] : []), desc(food.createdAt))
+    .limit(opts.limit ?? 200)
 
-  const items: FoodSummary[] = rows.map((r) => ({
+  const tags = await tagsByFood(
+    db,
+    rows.map((r) => r.id),
+  )
+  return rows.map((r) => ({
     id: r.id,
     kind: r.kind,
     name: r.name,
@@ -111,9 +125,83 @@ foods.get('/foods', async (c) => {
     avgOverall: round1(r.avgOverall),
     ratingCount: r.ratingCount,
     myOverall: r.myOverall,
+    tags: tags.get(r.id) ?? [],
     createdAt: r.createdAt.getTime(),
   }))
+}
+
+/** 존재하는 태그 id만 남긴다 */
+async function existingTagIds(db: Db, ids: string[]) {
+  if (!ids.length) return []
+  const rows = await db.select({ id: tag.id }).from(tag).where(inArray(tag.id, ids))
+  const found = new Set(rows.map((r) => r.id))
+  return ids.filter((id) => found.has(id))
+}
+
+// 목록: 검색어·종류·태그·안 먹어본 것·정렬
+foods.get('/foods', async (c) => {
+  const db = getDb(c.env.DB)
+  const me = c.get('user')
+  const q = c.req.query('q')?.trim().slice(0, 50)
+  const kind = c.req.query('kind')
+  const tagId = c.req.query('tag')
+  const unrated = c.req.query('unrated') === '1'
+  const sort = c.req.query('sort') === 'top' ? 'top' : 'recent'
+
+  const filters: SQL[] = []
+  if (q) {
+    const pattern = `%${q.replace(/[%_]/g, (m) => '\\' + m)}%`
+    filters.push(or(sql`${food.name} like ${pattern} escape '\\'`, sql`${food.brand} like ${pattern} escape '\\'`, sql`${food.storeName} like ${pattern} escape '\\'`)!)
+  }
+  if (isFoodKind(kind)) filters.push(eq(food.kind, kind))
+  if (tagId) filters.push(sql`exists (select 1 from food_tag ft where ft.food_id = "food"."id" and ft.tag_id = ${tagId})`)
+  if (unrated) filters.push(sql`not exists (select 1 from rating r where r.food_id = "food"."id" and r.user_id = ${me.id})`)
+
+  return c.json(await listFoods(db, me.id, { where: filters.length ? and(...filters) : undefined, sort }))
+})
+
+// 내 평가 모아보기: 최근 평가순 / 점수 높은순 / 낮은순
+foods.get('/my-ratings', async (c) => {
+  const db = getDb(c.env.DB)
+  const me = c.get('user')
+  const sortParam = c.req.query('sort')
+  const sort = sortParam === 'high' || sortParam === 'low' ? sortParam : 'recent'
+
+  const [mine, scoreRows] = await Promise.all([
+    db.select().from(rating).where(eq(rating.userId, me.id)),
+    db.select().from(ratingScore).where(eq(ratingScore.userId, me.id)),
+  ])
+  if (!mine.length) return c.json([] satisfies MyRatingItem[])
+  const summaries = await listFoods(db, me.id, {
+    where: sql`exists (select 1 from rating r where r.food_id = "food"."id" and r.user_id = ${me.id})`,
+    limit: 1000,
+  })
+  const byId = new Map(summaries.map((f) => [f.id, f]))
+  const scores = new Map<string, Record<string, number>>()
+  for (const s of scoreRows) scores.set(s.foodId, { ...scores.get(s.foodId), [s.attributeId]: s.value })
+
+  const items: MyRatingItem[] = mine.flatMap((r) => {
+    const f = byId.get(r.foodId)
+    return f ? [{ food: f, overall: r.overall, scores: scores.get(r.foodId) ?? {}, memo: r.memo, updatedAt: r.updatedAt.getTime() }] : []
+  })
+  items.sort((a, b) =>
+    sort === 'high' ? b.overall - a.overall || b.updatedAt - a.updatedAt : sort === 'low' ? a.overall - b.overall || b.updatedAt - a.updatedAt : b.updatedAt - a.updatedAt,
+  )
   return c.json(items)
+})
+
+// 음식 태그 바꾸기 (그룹원 누구나)
+foods.put('/foods/:id/tags', async (c) => {
+  const db = getDb(c.env.DB)
+  const f = await loadFood(db, c.req.param('id'))
+  if (!f) return fail(c, 404, 'food_not_found', '음식을 찾을 수 없어요.')
+  const body = await c.req.json<{ tagIds?: unknown }>().catch(() => ({}) as { tagIds?: unknown })
+  const ids = validateTagIds(body.tagIds)
+  if (!ids) return fail(c, 400, 'invalid_tags', `태그는 ${MAX_TAGS_PER_FOOD}개까지 붙일 수 있어요.`)
+  const valid = await existingTagIds(db, ids)
+  await db.batch([db.delete(foodTag).where(eq(foodTag.foodId, f.id)), ...valid.map((tagId) => db.insert(foodTag).values({ foodId: f.id, tagId }))])
+  const tags = await tagsByFood(db, [f.id])
+  return c.json(tags.get(f.id) ?? [])
 })
 
 foods.post('/foods', async (c) => {
@@ -125,6 +213,7 @@ foods.post('/foods', async (c) => {
   const id = crypto.randomUUID()
   const now = new Date()
   const images = (v.externalImages ?? []).slice(0, MAX_IMAGES)
+  const tagIds = await existingTagIds(db, v.tagIds ?? [])
   await db.batch([
     db.insert(food).values({
       id,
@@ -142,6 +231,7 @@ foods.post('/foods', async (c) => {
     ...images.map((location, i) =>
       db.insert(foodImage).values({ id: crypto.randomUUID(), foodId: id, storage: 'external', location, position: i, createdBy: me.id, createdAt: now }),
     ),
+    ...tagIds.map((tagId) => db.insert(foodTag).values({ foodId: id, tagId })),
   ])
   return c.json({ id }, 201)
 })
@@ -152,7 +242,7 @@ foods.get('/foods/:id', async (c) => {
   const f = await loadFood(db, c.req.param('id'))
   if (!f) return fail(c, 404, 'food_not_found', '음식을 찾을 수 없어요.')
 
-  const [images, attrs, ratingRows, scoreRows, creator] = await Promise.all([
+  const [images, attrs, ratingRows, scoreRows, creator, tagMap] = await Promise.all([
     db.select().from(foodImage).where(eq(foodImage.foodId, f.id)).orderBy(asc(foodImage.position)),
     activeAttributes(db),
     db
@@ -163,6 +253,7 @@ foods.get('/foods/:id', async (c) => {
       .orderBy(desc(rating.updatedAt)),
     db.select().from(ratingScore).where(eq(ratingScore.foodId, f.id)),
     f.createdBy ? db.query.user.findFirst({ where: eq(user.id, f.createdBy), columns: { id: true, nickname: true, name: true } }) : null,
+    tagsByFood(db, [f.id]),
   ])
 
   const scoresByUser = new Map<string, Record<string, number>>()
@@ -201,6 +292,7 @@ foods.get('/foods/:id', async (c) => {
     createdAt: f.createdAt.getTime(),
     updatedAt: f.updatedAt.getTime(),
     images: images.map<FoodImage>((i) => ({ id: i.id, src: imageSrc(i), storage: i.storage })),
+    tags: tagMap.get(f.id) ?? [],
     avgOverall,
     ratingCount: ratings.length,
     attributeStats,
@@ -219,7 +311,7 @@ foods.patch('/foods/:id', async (c) => {
   if (!canEdit(me, f)) return fail(c, 403, 'forbidden', '등록한 사람이나 관리자만 고칠 수 있어요.')
   const parsed = validateFoodInput(await c.req.json().catch(() => null), true)
   if (!parsed.ok) return fail(c, 400, 'invalid_food', parsed.message)
-  const { externalImages: _ignored, ...v } = parsed.value
+  const { externalImages: _ignored, tagIds: _tags, ...v } = parsed.value
   const kind = v.kind ?? f.kind
   const storeName = v.storeName !== undefined ? v.storeName : f.storeName
   if (kind === 'delivery' && !storeName) return fail(c, 400, 'invalid_food', '배달 메뉴는 가게 이름을 입력해 주세요.')

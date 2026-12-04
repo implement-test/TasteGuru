@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { emptyFields, FoodFields, toFoodBody, type FoodFieldValues } from '@/client/components/food/FoodFields'
 import { FoodImg } from '@/client/components/food/FoodImage'
+import { TagPicker } from '@/client/components/tag/TagPicker'
 import { Button } from '@/client/components/ui/button'
 import { Card } from '@/client/components/ui/card'
 import { Input } from '@/client/components/ui/input'
@@ -79,6 +80,7 @@ export function FoodNewPage() {
   const [picked, setPicked] = useState<ProductCandidate | null>(null)
   const [fields, setFields] = useState<FoodFieldValues>(emptyFields)
   const [photos, setPhotos] = useState<Photo[]>([])
+  const [tagIds, setTagIds] = useState<string[]>([])
   const [formError, setFormError] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const similar = useSimilarFoods(fields.name)
@@ -137,6 +139,7 @@ export function FoodNewPage() {
         ...toFoodBody(kind, fields),
         source: mode === 'search' && picked ? 'api' : imported ? 'url' : 'manual',
         externalImages: photos.filter((p) => !p.file).map((p) => p.src),
+        tagIds,
       }
       const check = validateFoodInput(body)
       if (!check.ok) throw new Error(check.message)
@@ -153,6 +156,7 @@ export function FoodNewPage() {
     },
     onSuccess: ({ id, failed }) => {
       qc.invalidateQueries({ queryKey: queryKeys.foods })
+      if (tagIds.length) qc.invalidateQueries({ queryKey: queryKeys.tags })
       navigate(`/foods/${id}?rate=1`, { state: { uploadFailed: failed } })
     },
     onError: (e) => setFormError(e instanceof Error ? e.message : '저장하지 못했어요.'),
@@ -339,6 +343,8 @@ export function FoodNewPage() {
                   }}
                 />
               </fieldset>
+
+              <TagPicker value={tagIds} onChange={setTagIds} legend="태그 (선택)" />
 
               {formError && (
                 <p role="alert" className="rounded-xl border-2 border-line bg-peach p-3 text-sm">

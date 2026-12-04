@@ -5,7 +5,8 @@ import { EmptyState } from '@/client/components/EmptyState'
 import { FoodCard } from '@/client/components/food/FoodCard'
 import { Button } from '@/client/components/ui/button'
 import { Input } from '@/client/components/ui/input'
-import { useFoods, useMe } from '@/client/lib/api'
+import { TagToggle } from '@/client/components/tag/TagChip'
+import { useFoods, useMe, useTags } from '@/client/lib/api'
 import { cn } from '@/client/lib/cn'
 import { FOOD_KIND_LABEL, isFoodKind, type FoodKind } from '@/shared/food'
 
@@ -19,7 +20,12 @@ export function HomePage() {
   const kindParam = params.get('kind')
   const kind = isFoodKind(kindParam) ? kindParam : ''
   const sort = params.get('sort') === 'top' ? 'top' : 'recent'
-  const { data: foods, isPending, isError } = useFoods({ q: q.trim(), kind, sort })
+  const tag = params.get('tag') ?? ''
+  const unrated = params.get('unrated') === '1'
+  const { data: foods, isPending, isError } = useFoods({ q: q.trim(), kind, sort, tag, unrated })
+  const { data: tags } = useTags()
+  // 쓰인 태그만 필터에 보여 준다 (지금 고른 태그는 항상)
+  const tagOptions = (tags ?? []).filter((t) => t.foodCount > 0 || t.id === tag)
 
   // 검색칸은 자체 상태로 두고 주소에는 잠시 뒤 반영한다.
   // 주소 값을 그대로 value로 쓰면 반영이 한 박자 늦어 한글 조합이 깨진다 (예: '신' → 'ㅅ시신ㅅ시신')
@@ -52,7 +58,7 @@ export function HomePage() {
     }, 300)
     return () => clearTimeout(t)
   }, [text])
-  const filtered = !!(q || kind)
+  const filtered = !!(q || kind || tag || unrated)
 
   return (
     <>
@@ -87,6 +93,14 @@ export function HomePage() {
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          aria-pressed={unrated}
+          onClick={() => update('unrated', unrated ? '' : '1')}
+          className={cn('min-h-9 rounded-full border-2 border-line px-3 text-sm font-medium', unrated ? 'bg-mint shadow-retro-sm' : 'bg-surface')}
+        >
+          {unrated && <span aria-hidden>✓ </span>}안 먹어본 것만
+        </button>
         <label className="ml-auto flex items-center gap-2 text-sm">
           <span className="sr-only">정렬</span>
           <select
@@ -100,6 +114,17 @@ export function HomePage() {
         </label>
       </div>
 
+      {tagOptions.length > 0 && (
+        <div role="group" aria-label="태그" className="-mt-2 mb-5 flex flex-wrap items-center gap-1.5">
+          {tagOptions.map((t) => (
+            <TagToggle key={t.id} tag={t} pressed={tag === t.id} onClick={() => update('tag', tag === t.id ? '' : t.id)} />
+          ))}
+          <Link to="/tags" className="ml-1 text-sm">
+            태그 관리
+          </Link>
+        </div>
+      )}
+
       {isError ? (
         <p className="text-danger">목록을 불러오지 못했어요.</p>
       ) : isPending ? (
@@ -109,7 +134,7 @@ export function HomePage() {
       ) : !foods.length ? (
         filtered ? (
           <EmptyState emoji="🔍" title="찾는 음식이 없어요">
-            다른 검색어로 찾아보거나 새로 등록해 주세요.
+            {unrated && !q && !kind && !tag ? '등록된 음식을 모두 평가했어요! 🎉' : '다른 검색어나 필터로 찾아보거나 새로 등록해 주세요.'}
           </EmptyState>
         ) : (
           <EmptyState emoji="🥟" title="아직 등록된 음식이 없어요">

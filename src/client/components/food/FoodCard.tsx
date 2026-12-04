@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { TagChip } from '@/client/components/tag/TagChip'
 import type { FoodSummary } from '@/shared/food'
 import { FoodImg } from './FoodImage'
 import { KindBadge } from './KindBadge'
@@ -18,6 +19,14 @@ export function FoodCard({ food }: { food: FoodSummary }) {
         </div>
         <p className="line-clamp-2 font-semibold leading-snug">{food.name}</p>
         {(food.brand || food.storeName) && <p className="truncate text-sm text-muted">{food.brand ?? food.storeName}</p>}
+        {food.tags.length > 0 && (
+          <p className="flex flex-wrap gap-1" aria-label="태그">
+            {food.tags.slice(0, 3).map((t) => (
+              <TagChip key={t.id} tag={t} />
+            ))}
+            {food.tags.length > 3 && <span className="text-xs text-muted">+{food.tags.length - 3}</span>}
+          </p>
+        )}
         <div className="mt-auto flex items-center gap-1.5 pt-1 text-sm">
           <Stars value={food.avgOverall} size={14} />
           <span className="text-muted">{food.avgOverall != null ? `${food.avgOverall} (${food.ratingCount}명)` : '평가 없음'}</span>

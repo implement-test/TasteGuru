@@ -9,6 +9,7 @@ import { activeProvider } from './import/providers'
 import { admin } from './routes/admin'
 import { foods } from './routes/foods'
 import { images } from './routes/images'
+import { tags } from './routes/tags'
 import { imports } from './routes/imports'
 
 const app = new Hono<AppEnv>().basePath('/api')
@@ -68,6 +69,7 @@ app.route('/admin', admin)
 app.route('/', foods)
 app.route('/', imports)
 app.route('/', images)
+app.route('/', tags)
 
 app.notFound((c) => fail(c, 404, 'not_found', '요청한 API가 없어요.'))
 app.onError((err, c) => {

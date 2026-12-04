@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import type { FoodDetail, FoodKind, FoodSummary, TasteAttribute } from '@/shared/food'
+import type { FoodDetail, FoodKind, FoodSummary, MyRatingItem, TagItem, TasteAttribute } from '@/shared/food'
 import type { ApiError, AppConfig, Me } from '@/shared/types'
 
 export class HttpError extends Error {
@@ -33,6 +33,8 @@ export const queryKeys = {
   invites: ['admin', 'invites'] as const,
   attributes: ['attributes'] as const,
   foods: ['foods'] as const,
+  tags: ['tags'] as const,
+  myRatings: ['my-ratings'] as const,
   food: (id: string) => ['food', id] as const,
 }
 
@@ -60,6 +62,8 @@ export interface FoodListParams {
   q?: string
   kind?: FoodKind | ''
   sort?: 'recent' | 'top'
+  tag?: string
+  unrated?: boolean
 }
 
 export function useFoods(params: FoodListParams) {
@@ -67,9 +71,25 @@ export function useFoods(params: FoodListParams) {
   if (params.q) qs.set('q', params.q)
   if (params.kind) qs.set('kind', params.kind)
   if (params.sort) qs.set('sort', params.sort)
+  if (params.tag) qs.set('tag', params.tag)
+  if (params.unrated) qs.set('unrated', '1')
   return useQuery({
     queryKey: [...queryKeys.foods, params],
     queryFn: () => api<FoodSummary[]>(`/api/foods?${qs}`),
+    placeholderData: (prev) => prev,
+  })
+}
+
+export function useTags() {
+  return useQuery({ queryKey: queryKeys.tags, queryFn: () => api<TagItem[]>('/api/tags'), staleTime: 60_000 })
+}
+
+export type MyRatingSort = 'recent' | 'high' | 'low'
+
+export function useMyRatings(sort: MyRatingSort) {
+  return useQuery({
+    queryKey: [...queryKeys.myRatings, sort],
+    queryFn: () => api<MyRatingItem[]>(`/api/my-ratings?sort=${sort}`),
     placeholderData: (prev) => prev,
   })
 }

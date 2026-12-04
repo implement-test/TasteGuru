@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Camera, ExternalLink, Pencil, Star, Trash2 } from 'lucide-react'
+import { ArrowLeft, Camera, ExternalLink, Pencil, Star, Tags, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { EmptyState } from '@/client/components/EmptyState'
@@ -7,13 +7,15 @@ import { FoodImg } from '@/client/components/food/FoodImage'
 import { IntensityInput } from '@/client/components/food/IntensityInput'
 import { KindBadge } from '@/client/components/food/KindBadge'
 import { StarInput, Stars } from '@/client/components/food/Stars'
+import { TagChip } from '@/client/components/tag/TagChip'
+import { TagPicker } from '@/client/components/tag/TagPicker'
 import { Button } from '@/client/components/ui/button'
 import { Card, CardTitle } from '@/client/components/ui/card'
 import { api, HttpError, queryKeys, uploadImage, useFood } from '@/client/lib/api'
 import { cn } from '@/client/lib/cn'
 import { shortDate, won } from '@/client/lib/format'
 import { compressImage } from '@/client/lib/image'
-import { MAX_IMAGES, MEMO_MAX, type AttributeStat, type FoodDetail, type RatingView, type TasteAttribute } from '@/shared/food'
+import { MAX_IMAGES, MEMO_MAX, type AttributeStat, type FoodDetail, type RatingView, type Tag, type TasteAttribute } from '@/shared/food'
 
 function Gallery({ food }: { food: FoodDetail }) {
   const qc = useQueryClient()
@@ -95,6 +97,62 @@ function Gallery({ food }: { food: FoodDetail }) {
   )
 }
 
+function TagSection({ food }: { food: FoodDetail }) {
+  const qc = useQueryClient()
+  const [editing, setEditing] = useState(false)
+  const [ids, setIds] = useState<string[]>([])
+  const save = useMutation({
+    mutationFn: (tagIds: string[]) => api<Tag[]>(`/api/foods/${food.id}/tags`, { method: 'PUT', body: JSON.stringify({ tagIds }) }),
+    onSuccess: (tags) => {
+      // 저장 직후 예전 태그가 잠깐 보이지 않게 바로 반영
+      qc.setQueryData<{ food: FoodDetail; attributes: TasteAttribute[] }>(queryKeys.food(food.id), (d) => (d ? { ...d, food: { ...d.food, tags } } : d))
+      qc.invalidateQueries({ queryKey: queryKeys.foods })
+      qc.invalidateQueries({ queryKey: queryKeys.myRatings })
+      qc.invalidateQueries({ queryKey: queryKeys.tags })
+      setEditing(false)
+    },
+  })
+  if (editing) {
+    return (
+      <div className="space-y-3 rounded-xl border-2 border-line bg-surface p-3">
+        <TagPicker value={ids} onChange={setIds} />
+        {save.isError && (
+          <p role="alert" className="text-sm text-danger">
+            {save.error instanceof HttpError ? save.error.message : '태그를 저장하지 못했어요.'}
+          </p>
+        )}
+        <div className="flex gap-2">
+          <Button size="sm" onClick={() => save.mutate(ids)} disabled={save.isPending}>
+            {save.isPending ? '저장하는 중…' : '태그 저장'}
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => setEditing(false)}>
+            취소
+          </Button>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {food.tags.map((t) => (
+        <Link key={t.id} to={`/?tag=${t.id}`} className="no-underline" aria-label={`${t.name} 태그 음식 보기`}>
+          <TagChip tag={t} className="text-sm" />
+        </Link>
+      ))}
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => {
+          setIds(food.tags.map((t) => t.id))
+          setEditing(true)
+        }}
+      >
+        <Tags size={16} aria-hidden /> {food.tags.length ? '태그 편집' : '태그 붙이기'}
+      </Button>
+    </div>
+  )
+}
+
 function TasteProfile({ attributes, stats }: { attributes: TasteAttribute[]; stats: AttributeStat[] }) {
   return (
     <ul className="space-y-2.5">
@@ -138,6 +196,7 @@ function RatingForm({ food, attributes, onDone }: { food: FoodDetail; attributes
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.food(food.id) })
       qc.invalidateQueries({ queryKey: queryKeys.foods })
+      qc.invalidateQueries({ queryKey: queryKeys.myRatings })
       onDone()
     },
   })
@@ -146,6 +205,7 @@ function RatingForm({ food, attributes, onDone }: { food: FoodDetail; attributes
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.food(food.id) })
       qc.invalidateQueries({ queryKey: queryKeys.foods })
+      qc.invalidateQueries({ queryKey: queryKeys.myRatings })
       onDone()
     },
   })
@@ -264,6 +324,8 @@ export function FoodDetailPage() {
     mutationFn: () => api<void>(`/api/foods/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.foods })
+      qc.invalidateQueries({ queryKey: queryKeys.myRatings })
+      qc.invalidateQueries({ queryKey: queryKeys.tags })
       qc.removeQueries({ queryKey: queryKeys.food(id) })
       navigate('/', { replace: true })
     },
@@ -300,6 +362,7 @@ export function FoodDetailPage() {
           <KindBadge kind={food.kind} />
           <h1 className="text-2xl leading-tight">{food.name}</h1>
           {(food.brand || food.storeName) && <p className="text-lg text-muted">{food.brand ?? food.storeName}</p>}
+          <TagSection food={food} />
           <dl className="space-y-1 text-sm">
             {food.price != null && (
               <div className="flex gap-2">

@@ -89,6 +89,10 @@ export function SettingsPage() {
         </Card>
 
         <Card className="p-2">
+          <Link to="/tags" className="flex min-h-12 items-center justify-between rounded-xl px-3 text-ink no-underline hover:bg-surface-2">
+            <span>태그 관리</span>
+            <ChevronRight size={18} aria-hidden className="text-muted" />
+          </Link>
           <Link to="/changelog" className="flex min-h-12 items-center justify-between rounded-xl px-3 text-ink no-underline hover:bg-surface-2">
             <span>업데이트 내역</span>
             <span className="flex items-center gap-1 text-sm text-muted">
