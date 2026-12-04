@@ -81,7 +81,7 @@ export function AppShell() {
             end={item.end}
             className={({ isActive }) =>
               cn(
-                'flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.7rem] font-medium text-ink no-underline',
+                'flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[0.7rem] leading-tight font-medium break-keep text-ink no-underline',
                 isActive && 'font-bold',
               )
             }

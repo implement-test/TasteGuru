@@ -4,10 +4,12 @@ import { setCookie } from 'hono/cookie'
 import { normalizeNickname, type AppConfig, type Me, type Role } from '../shared/types'
 import { fail, requireUser, type AppEnv, type SessionUser } from './app'
 import { createAuth, INVITE_COOKIE } from './auth'
+import { runBackup } from './backup'
 import { getDb, schema } from './db'
 import { activeProvider } from './import/providers'
 import { admin } from './routes/admin'
 import { comparisons } from './routes/comparisons'
+import { APP_VERSION, exportsRoute } from './routes/exports'
 import { foods } from './routes/foods'
 import { images } from './routes/images'
 import { tags } from './routes/tags'
@@ -67,6 +69,7 @@ app.patch('/me', async (c) => {
 })
 
 app.route('/admin', admin)
+app.route('/', exportsRoute)
 app.route('/', foods)
 app.route('/', imports)
 app.route('/', images)
@@ -79,4 +82,15 @@ app.onError((err, c) => {
   return c.json({ error: 'internal_error', message: '서버에서 문제가 생겼어요.' }, 500)
 })
 
-export default app
+export default {
+  fetch: app.fetch,
+  // 주간 자동 백업 (wrangler.jsonc triggers.crons)
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(
+      runBackup(env, APP_VERSION).then(
+        (r) => console.log('backup saved', r.key, r.counts),
+        (e) => console.error('backup failed', e),
+      ),
+    )
+  },
+} satisfies ExportedHandler<Env>

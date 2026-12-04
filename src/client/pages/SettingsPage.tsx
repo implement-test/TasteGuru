@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, LogOut } from 'lucide-react'
+import { ChevronRight, Download, LogOut } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/client/components/ui/button'
@@ -86,6 +86,17 @@ export function SettingsPage() {
           <Segmented legend="글자 크기" value={prefs.fontSize} options={FONT_SIZES} onChange={prefs.setFontSize} />
           <p className="rounded-xl bg-surface-2 p-3 text-muted">미리보기: 바삭한 군만두, 짠맛 3 · 매운맛 1</p>
           <p className="text-sm text-muted">화면 설정은 이 기기에만 저장돼요.</p>
+        </Card>
+
+        <Card>
+          <CardTitle>데이터 내보내기</CardTitle>
+          <p className="mb-3 text-sm text-muted">내가 평가한 음식과 점수·메모를 엑셀에서 열 수 있는 파일로 내려받아요.</p>
+          <Button variant="secondary" asChild>
+            <a href="/api/export/my-ratings.csv" download>
+              <Download size={18} aria-hidden /> 내 평가 CSV 내려받기
+            </a>
+          </Button>
+          {me?.role === 'admin' && <p className="mt-3 text-sm text-muted">전체 데이터 JSON과 자동 백업은 관리 화면에 있어요.</p>}
         </Card>
 
         <Card className="p-2">

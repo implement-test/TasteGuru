@@ -357,6 +357,7 @@ export function FoodNewPage() {
                   type="file"
                   accept="image/*"
                   multiple
+                  aria-label="사진 파일 고르기"
                   className="sr-only"
                   tabIndex={-1}
                   onChange={(e) => {
