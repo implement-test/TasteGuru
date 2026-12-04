@@ -7,6 +7,7 @@ import { createAuth, INVITE_COOKIE } from './auth'
 import { getDb, schema } from './db'
 import { activeProvider } from './import/providers'
 import { admin } from './routes/admin'
+import { comparisons } from './routes/comparisons'
 import { foods } from './routes/foods'
 import { images } from './routes/images'
 import { tags } from './routes/tags'
@@ -70,6 +71,7 @@ app.route('/', foods)
 app.route('/', imports)
 app.route('/', images)
 app.route('/', tags)
+app.route('/', comparisons)
 
 app.notFound((c) => fail(c, 404, 'not_found', '요청한 API가 없어요.'))
 app.onError((err, c) => {

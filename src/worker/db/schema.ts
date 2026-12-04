@@ -194,3 +194,32 @@ export const foodTag = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.foodId, t.tagId] }), index('food_tag_tag_id_idx').on(t.tagId)],
 )
+
+// ── 묶음 비교 ──
+/** 묶음 비교. 음식은 참조만 하므로 묶음에서 고친 점수는 그 음식의 평가 자체를 고친다 */
+export const comparison = sqliteTable(
+  'comparison',
+  {
+    id: text('id').primaryKey(),
+    title: text('title').notNull(),
+    description: text('description'),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('comparison_updated_at_idx').on(t.updatedAt)],
+)
+
+export const comparisonItem = sqliteTable(
+  'comparison_item',
+  {
+    comparisonId: text('comparison_id')
+      .notNull()
+      .references(() => comparison.id, { onDelete: 'cascade' }),
+    foodId: text('food_id')
+      .notNull()
+      .references(() => food.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.comparisonId, t.foodId] }), index('comparison_item_food_id_idx').on(t.foodId)],
+)

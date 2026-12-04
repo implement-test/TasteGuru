@@ -222,6 +222,30 @@ export function validateFoodInput(raw: unknown, partial = false): Validated<Part
   return { ok: true, value: out }
 }
 
+/** 평가 일부 수정 (묶음 비교 표의 칸 단위 수정). scores의 null은 그 항목 점수 지우기 */
+export function validateRatingPatch(raw: unknown, attributeIds: string[]): Validated<{ overall?: number; scores: Record<string, number | null> }> {
+  if (!raw || typeof raw !== 'object') return { ok: false, message: '입력 형식이 올바르지 않아요.' }
+  const r = raw as Record<string, unknown>
+  const out: { overall?: number; scores: Record<string, number | null> } = { scores: {} }
+  if (r.overall !== undefined) {
+    if (typeof r.overall !== 'number' || !Number.isInteger(r.overall) || r.overall < 1 || r.overall > 5) {
+      return { ok: false, message: '종합 점수는 별 1~5개로 골라 주세요.' }
+    }
+    out.overall = r.overall
+  }
+  if (r.scores !== undefined) {
+    if (!r.scores || typeof r.scores !== 'object') return { ok: false, message: '맛 점수 형식이 올바르지 않아요.' }
+    for (const [id, v] of Object.entries(r.scores as Record<string, unknown>)) {
+      if (!attributeIds.includes(id)) return { ok: false, message: '알 수 없는 맛 항목이 있어요.' }
+      if (v === null) out.scores[id] = null
+      else if (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 5) out.scores[id] = v
+      else return { ok: false, message: '맛 점수는 0~5 사이로 골라 주세요.' }
+    }
+  }
+  if (out.overall === undefined && !Object.keys(out.scores).length) return { ok: false, message: '바꿀 점수가 없어요.' }
+  return { ok: true, value: out }
+}
+
 /** 태그 id 목록 검증 (중복 제거). 형식이 틀리거나 너무 많으면 null */
 export function validateTagIds(v: unknown): string[] | null {
   if (!Array.isArray(v) || !v.every((x) => typeof x === 'string' && x.length > 0 && x.length <= 64)) return null

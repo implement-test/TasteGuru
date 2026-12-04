@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Camera, Link2, PencilLine, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { emptyFields, FoodFields, toFoodBody, type FoodFieldValues } from '@/client/components/food/FoodFields'
 import { FoodImg } from '@/client/components/food/FoodImage'
 import { TagPicker } from '@/client/components/tag/TagPicker'
@@ -71,6 +71,10 @@ function ModeTabs({ mode, onChange, kind, searchEnabled }: { mode: Mode; onChang
 export function FoodNewPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
+  // 묶음 비교에서 "새로 등록해서 넣기"로 온 경우
+  const [searchParams] = useSearchParams()
+  const compareId = searchParams.get('compare')
+  const compareTitle = (useLocation().state as { comparisonTitle?: string } | null)?.comparisonTitle
   const { data: config } = useConfig()
   const [kind, setKind] = useState<FoodKind>('product')
   const [mode, setMode] = useState<Mode>('url')
@@ -152,12 +156,25 @@ export function FoodNewPage() {
           failed++
         }
       }
-      return { id, failed }
+      let addedTo: string | null = null
+      if (compareId) {
+        try {
+          await api(`/api/comparisons/${compareId}/items`, { method: 'POST', body: JSON.stringify({ foodId: id }) })
+          addedTo = compareId
+        } catch {
+          // 묶음에 못 넣어도 음식 등록은 끝났으므로 계속 진행
+        }
+      }
+      return { id, failed, addedTo }
     },
-    onSuccess: ({ id, failed }) => {
+    onSuccess: ({ id, failed, addedTo }) => {
       qc.invalidateQueries({ queryKey: queryKeys.foods })
+      if (addedTo) {
+        qc.invalidateQueries({ queryKey: queryKeys.comparison(addedTo) })
+        qc.invalidateQueries({ queryKey: queryKeys.comparisons })
+      }
       if (tagIds.length) qc.invalidateQueries({ queryKey: queryKeys.tags })
-      navigate(`/foods/${id}?rate=1`, { state: { uploadFailed: failed } })
+      navigate(`/foods/${id}?rate=1`, { state: { uploadFailed: failed, comparison: addedTo ? { id: addedTo, title: compareTitle ?? '묶음' } : undefined } })
     },
     onError: (e) => setFormError(e instanceof Error ? e.message : '저장하지 못했어요.'),
   })
@@ -182,6 +199,11 @@ export function FoodNewPage() {
   return (
     <>
       <h1 className="mb-6 text-2xl">음식 추가</h1>
+      {compareId && (
+        <p className="-mt-3 mb-5 rounded-xl border-2 border-line bg-lavender p-3 text-sm" role="note">
+          저장하면 ‘{compareTitle ?? '묶음'}’에 바로 넣어요. <Link to={`/compare/${compareId}`}>묶음으로 돌아가기</Link>
+        </p>
+      )}
       <div className="space-y-5">
         <Card className="space-y-5">
           <Segmented legend="어떤 음식인가요?" value={kind} options={KIND_OPTIONS} onChange={changeKind} />

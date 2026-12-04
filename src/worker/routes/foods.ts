@@ -9,6 +9,7 @@ import {
   isFoodKind,
   validateFoodInput,
   validateRatingInput,
+  validateRatingPatch,
   validateTagIds,
   type AttributeStat,
   type FoodDetail,
@@ -27,9 +28,9 @@ const { food, foodImage, foodTag, rating, ratingScore, tag, tasteAttribute, user
 export const imageSrc = (img: { storage: 'external' | 'r2'; location: string }) =>
   img.storage === 'r2' ? `/api/images/${img.location}` : img.location
 
-const round1 = (v: number | null) => (v == null ? null : Math.round(v * 10) / 10)
+export const round1 = (v: number | null) => (v == null ? null : Math.round(v * 10) / 10)
 
-async function activeAttributes(db: Db): Promise<TasteAttribute[]> {
+export async function activeAttributes(db: Db): Promise<TasteAttribute[]> {
   return db
     .select({ id: tasteAttribute.id, name: tasteAttribute.name, emoji: tasteAttribute.emoji, guide: tasteAttribute.guide })
     .from(tasteAttribute)
@@ -85,7 +86,7 @@ export async function tagsByFood(db: Db, foodIds: string[]): Promise<Map<string,
 }
 
 /** 음식 목록 공통 조회. 상관 서브쿼리는 별칭으로 테이블을 명시한다 (food_image.id 등과 헷갈리지 않게) */
-async function listFoods(db: Db, meId: string, opts: { where?: SQL; sort?: 'recent' | 'top'; limit?: number }): Promise<FoodSummary[]> {
+export async function listFoods(db: Db, meId: string, opts: { where?: SQL; sort?: 'recent' | 'top'; limit?: number }): Promise<FoodSummary[]> {
   const avgOverall = sql<number | null>`(select avg(r.overall) from rating r where r.food_id = "food"."id")`
   const ratingCount = sql<number>`(select count(*) from rating r where r.food_id = "food"."id")`
   const myOverall = sql<number | null>`(select r.overall from rating r where r.food_id = "food"."id" and r.user_id = ${meId})`
@@ -361,6 +362,45 @@ foods.put('/foods/:id/rating', async (c) => {
     db.delete(ratingScore).where(and(eq(ratingScore.foodId, f.id), eq(ratingScore.userId, me.id))),
     ...given.map(([attributeId, value]) => db.insert(ratingScore).values({ foodId: f.id, userId: me.id, attributeId, value })),
   ])
+  return c.json({ ok: true })
+})
+
+// 일부만 수정 (묶음 비교 표에서 칸 하나씩). 메모와 안 보낸 항목은 그대로 둔다
+foods.patch('/foods/:id/rating', async (c) => {
+  const db = getDb(c.env.DB)
+  const me = c.get('user')
+  const f = await loadFood(db, c.req.param('id'))
+  if (!f) return fail(c, 404, 'food_not_found', '음식을 찾을 수 없어요.')
+  const attrs = await activeAttributes(db)
+  const parsed = validateRatingPatch(
+    await c.req.json().catch(() => null),
+    attrs.map((a) => a.id),
+  )
+  if (!parsed.ok) return fail(c, 400, 'invalid_rating', parsed.message)
+  const { overall, scores } = parsed.value
+  const existing = await db.query.rating.findFirst({ where: and(eq(rating.foodId, f.id), eq(rating.userId, me.id)) })
+  if (!existing && overall === undefined) return fail(c, 400, 'overall_required', '종합 점수(별)를 먼저 매겨 주세요.')
+  const now = new Date()
+  const ops: BatchItem<'sqlite'>[] = [
+    existing
+      ? db
+          .update(rating)
+          .set({ ...(overall !== undefined ? { overall } : {}), updatedAt: now })
+          .where(and(eq(rating.foodId, f.id), eq(rating.userId, me.id)))
+      : db.insert(rating).values({ foodId: f.id, userId: me.id, overall: overall!, memo: null, createdAt: now, updatedAt: now }),
+  ]
+  for (const [attributeId, value] of Object.entries(scores)) {
+    const key = and(eq(ratingScore.foodId, f.id), eq(ratingScore.userId, me.id), eq(ratingScore.attributeId, attributeId))
+    ops.push(
+      value === null
+        ? db.delete(ratingScore).where(key)
+        : db
+            .insert(ratingScore)
+            .values({ foodId: f.id, userId: me.id, attributeId, value })
+            .onConflictDoUpdate({ target: [ratingScore.foodId, ratingScore.userId, ratingScore.attributeId], set: { value } }),
+    )
+  }
+  await db.batch(ops as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]])
   return c.json({ ok: true })
 })
 

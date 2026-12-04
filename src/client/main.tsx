@@ -6,7 +6,8 @@ import { AppShell } from './components/AppShell'
 import { RequireAdmin, RequireAuth } from './components/RequireAuth'
 import { AdminPage } from './pages/AdminPage'
 import { ChangelogPage } from './pages/ChangelogPage'
-import { ComingSoonPage } from './pages/ComingSoonPage'
+import { ComparisonDetailPage } from './pages/ComparisonDetailPage'
+import { ComparisonsPage } from './pages/ComparisonsPage'
 import { FoodDetailPage } from './pages/FoodDetailPage'
 import { FoodEditPage } from './pages/FoodEditPage'
 import { FoodNewPage } from './pages/FoodNewPage'
@@ -34,7 +35,8 @@ const router = createBrowserRouter([
           { path: 'foods/new', element: <FoodNewPage /> },
           { path: 'foods/:id', element: <FoodDetailPage /> },
           { path: 'foods/:id/edit', element: <FoodEditPage /> },
-          { path: 'compare', element: <ComingSoonPage title="묶음 비교" emoji="⚖️" phase="4단계(묶음 비교)" /> },
+          { path: 'compare', element: <ComparisonsPage /> },
+          { path: 'compare/:id', element: <ComparisonDetailPage /> },
           { path: 'my-ratings', element: <MyRatingsPage /> },
           { path: 'tags', element: <TagsPage /> },
           { path: 'settings', element: <SettingsPage /> },
