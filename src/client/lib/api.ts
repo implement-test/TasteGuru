@@ -32,6 +32,7 @@ export const queryKeys = {
   config: ['config'] as const,
   members: ['admin', 'members'] as const,
   invites: ['admin', 'invites'] as const,
+  backups: ['admin', 'backups'] as const,
   attributes: ['attributes'] as const,
   foods: ['foods'] as const,
   tags: ['tags'] as const,

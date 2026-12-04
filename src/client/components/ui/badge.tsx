@@ -13,7 +13,7 @@ const tones = {
 export function Badge({ tone = 'plain', className, ...props }: HTMLAttributes<HTMLSpanElement> & { tone?: keyof typeof tones }) {
   return (
     <span
-      className={cn('inline-flex items-center rounded-full border-2 border-line px-2.5 py-0.5 text-xs font-semibold text-ink', tones[tone], className)}
+      className={cn('inline-flex items-center rounded-full border-2 border-line px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-ink', tones[tone], className)}
       {...props}
     />
   )

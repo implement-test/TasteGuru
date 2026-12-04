@@ -377,7 +377,7 @@ export function ComparisonDetailPage() {
   if (isPending) return <p role="status">불러오는 중…</p>
   if (error || !data) {
     return (
-      <EmptyState emoji="⚖️" title={error instanceof HttpError && error.status === 404 ? '묶음을 찾을 수 없어요' : '불러오지 못했어요'}>
+      <EmptyState level={1} emoji="⚖️" title={error instanceof HttpError && error.status === 404 ? '묶음을 찾을 수 없어요' : '불러오지 못했어요'}>
         <Link to="/compare">묶음 목록으로</Link>
       </EmptyState>
     )

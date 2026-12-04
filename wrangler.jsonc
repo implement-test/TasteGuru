@@ -24,5 +24,7 @@
       "migrations_dir": "migrations"
     }
   ],
+  // 주간 자동 백업: 매주 월요일 03:17 (한국 시간) = 일요일 18:17 UTC
+  "triggers": { "crons": ["17 18 * * 0"] },
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "tasteguru-media" }]
 }

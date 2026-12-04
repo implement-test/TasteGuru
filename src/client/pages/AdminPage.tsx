@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy, Share2 } from 'lucide-react'
+import { Check, Copy, Download, Share2 } from 'lucide-react'
 import { useState } from 'react'
 import { Badge } from '@/client/components/ui/badge'
 import { Button } from '@/client/components/ui/button'
 import { Card, CardTitle } from '@/client/components/ui/card'
-import { api, queryKeys } from '@/client/lib/api'
+import { api, HttpError, queryKeys } from '@/client/lib/api'
 import type { InviteItem, InviteStatus, MemberItem } from '@/shared/types'
 
 const date = (ms: number) => new Date(ms).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })
@@ -13,6 +13,68 @@ const STATUS: Record<InviteStatus, { label: string; tone: 'mint' | 'lavender' | 
   active: { label: '사용 가능', tone: 'mint' },
   used: { label: '사용됨', tone: 'lavender' },
   expired: { label: '만료', tone: 'plain' },
+}
+
+const kb = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))}KB` : `${(bytes / 1024 / 1024).toFixed(1)}MB`)
+
+function BackupCard() {
+  const qc = useQueryClient()
+  const backups = useQuery({ queryKey: queryKeys.backups, queryFn: () => api<{ key: string; size: number; uploaded: number }[]>('/api/admin/backups') })
+  const run = useMutation({
+    mutationFn: () => api<{ key: string }>('/api/admin/backups', { method: 'POST' }),
+    onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.backups }),
+  })
+  return (
+    <Card>
+      <CardTitle>백업</CardTitle>
+      <ul className="mb-4 list-disc space-y-1 pl-5 text-sm text-muted">
+        <li>매주 월요일 새벽 3시에 전체 데이터를 자동으로 백업해요 (최근 12주 보관).</li>
+        <li>최근 30일 안의 실수는 Cloudflare D1 시점 복구(Time Travel)로 되돌릴 수 있어요.</li>
+        <li>사진 파일은 백업에 넣지 않아요 (저장소에 그대로 있어요).</li>
+      </ul>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Button variant="secondary" asChild>
+          <a href="/api/admin/export.json" download>
+            <Download size={18} aria-hidden /> 전체 데이터 JSON 내려받기
+          </a>
+        </Button>
+        <Button variant="secondary" onClick={() => run.mutate()} disabled={run.isPending}>
+          {run.isPending ? '백업하는 중…' : '지금 백업하기'}
+        </Button>
+      </div>
+      {run.isError && (
+        <p role="alert" className="mb-2 text-sm text-danger">
+          {run.error instanceof HttpError ? run.error.message : '백업하지 못했어요.'}
+        </p>
+      )}
+      {run.isSuccess && (
+        <p role="status" className="mb-2 text-sm">
+          백업했어요.
+        </p>
+      )}
+      <h3 className="mb-1 text-base">저장된 백업</h3>
+      {backups.isPending ? (
+        <p className="text-sm text-muted">불러오는 중…</p>
+      ) : backups.data?.length ? (
+        <ul className="divide-y-2 divide-surface-2 text-sm">
+          {backups.data.map((b) => {
+            const name = b.key.replace(/^backups\//, '')
+            return (
+              <li key={b.key} className="flex items-center gap-2 py-2">
+                <span className="min-w-0 flex-1 truncate">{name}</span>
+                <span className="text-muted">{kb(b.size)}</span>
+                <a href={`/api/admin/backups/${name}`} download className="inline-flex min-h-9 items-center gap-1">
+                  <Download size={16} aria-hidden /> 받기<span className="sr-only"> {name}</span>
+                </a>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted">아직 저장된 백업이 없어요.</p>
+      )}
+    </Card>
+  )
 }
 
 function CopyButton({ text }: { text: string }) {
@@ -109,6 +171,8 @@ export function AdminPage() {
             </ul>
           )}
         </Card>
+
+        <BackupCard />
 
         <Card>
           <CardTitle>멤버 {members.data ? `(${members.data.length})` : ''}</CardTitle>

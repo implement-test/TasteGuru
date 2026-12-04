@@ -85,6 +85,7 @@ function Gallery({ food }: { food: FoodDetail }) {
         type="file"
         accept="image/*"
         multiple
+        aria-label="사진 파일 고르기"
         className="sr-only"
         tabIndex={-1}
         onChange={(e) => {
@@ -340,7 +341,7 @@ export function FoodDetailPage() {
   if (isPending) return <p role="status">불러오는 중…</p>
   if (error || !data) {
     return (
-      <EmptyState emoji="🍽️" title={error instanceof HttpError && error.status === 404 ? '음식을 찾을 수 없어요' : '불러오지 못했어요'}>
+      <EmptyState level={1} emoji="🍽️" title={error instanceof HttpError && error.status === 404 ? '음식을 찾을 수 없어요' : '불러오지 못했어요'}>
         <Link to="/">목록으로</Link>
       </EmptyState>
     )
