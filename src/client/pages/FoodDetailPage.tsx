@@ -197,6 +197,7 @@ function RatingForm({ food, attributes, onDone }: { food: FoodDetail; attributes
       qc.invalidateQueries({ queryKey: queryKeys.food(food.id) })
       qc.invalidateQueries({ queryKey: queryKeys.foods })
       qc.invalidateQueries({ queryKey: queryKeys.myRatings })
+      qc.invalidateQueries({ queryKey: ['comparison'] })
       onDone()
     },
   })
@@ -206,6 +207,7 @@ function RatingForm({ food, attributes, onDone }: { food: FoodDetail; attributes
       qc.invalidateQueries({ queryKey: queryKeys.food(food.id) })
       qc.invalidateQueries({ queryKey: queryKeys.foods })
       qc.invalidateQueries({ queryKey: queryKeys.myRatings })
+      qc.invalidateQueries({ queryKey: ['comparison'] })
       onDone()
     },
   })
@@ -310,15 +312,17 @@ export function FoodDetailPage() {
   const { data, isPending, error } = useFood(id)
   const [editing, setEditing] = useState(params.get('rate') === '1')
   const ratingRef = useRef<HTMLDivElement>(null)
-  const uploadFailed = (location.state as { uploadFailed?: number } | null)?.uploadFailed ?? 0
+  const navState = location.state as { uploadFailed?: number; comparison?: { id: string; title: string } } | null
+  const uploadFailed = navState?.uploadFailed ?? 0
+  const fromComparison = navState?.comparison
 
   useEffect(() => {
     if (params.get('rate') === '1' && data) {
       ratingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       params.delete('rate')
-      setParams(params, { replace: true })
+      setParams(params, { replace: true, state: location.state })
     }
-  }, [data, params, setParams])
+  }, [data, params, setParams, location.state])
 
   const remove = useMutation({
     mutationFn: () => api<void>(`/api/foods/${id}`, { method: 'DELETE' }),
@@ -326,6 +330,8 @@ export function FoodDetailPage() {
       qc.invalidateQueries({ queryKey: queryKeys.foods })
       qc.invalidateQueries({ queryKey: queryKeys.myRatings })
       qc.invalidateQueries({ queryKey: queryKeys.tags })
+      qc.invalidateQueries({ queryKey: queryKeys.comparisons })
+      qc.invalidateQueries({ queryKey: ['comparison'] })
       qc.removeQueries({ queryKey: queryKeys.food(id) })
       navigate('/', { replace: true })
     },
@@ -350,6 +356,11 @@ export function FoodDetailPage() {
         <ArrowLeft size={16} aria-hidden /> 목록
       </Link>
 
+      {fromComparison && (
+        <p role="status" className="rounded-xl border-2 border-line bg-lavender p-3 text-sm">
+          ‘{fromComparison.title}’ 묶음에 넣었어요. 평가한 뒤 <Link to={`/compare/${fromComparison.id}`}>묶음으로 돌아가기</Link>
+        </p>
+      )}
       {uploadFailed > 0 && (
         <p role="alert" className="rounded-xl border-2 border-line bg-peach p-3 text-sm">
           사진 {uploadFailed}장을 올리지 못했어요. 아래 ‘사진 추가’로 다시 올려 주세요.

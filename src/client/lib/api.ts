@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { FoodDetail, FoodKind, FoodSummary, MyRatingItem, TagItem, TasteAttribute } from '@/shared/food'
+import type { ComparisonDetail, ComparisonSummary } from '@/shared/comparison'
 import type { ApiError, AppConfig, Me } from '@/shared/types'
 
 export class HttpError extends Error {
@@ -35,6 +36,8 @@ export const queryKeys = {
   foods: ['foods'] as const,
   tags: ['tags'] as const,
   myRatings: ['my-ratings'] as const,
+  comparisons: ['comparisons'] as const,
+  comparison: (id: string) => ['comparison', id] as const,
   food: (id: string) => ['food', id] as const,
 }
 
@@ -91,6 +94,17 @@ export function useMyRatings(sort: MyRatingSort) {
     queryKey: [...queryKeys.myRatings, sort],
     queryFn: () => api<MyRatingItem[]>(`/api/my-ratings?sort=${sort}`),
     placeholderData: (prev) => prev,
+  })
+}
+
+export function useComparisons() {
+  return useQuery({ queryKey: queryKeys.comparisons, queryFn: () => api<ComparisonSummary[]>('/api/comparisons') })
+}
+
+export function useComparison(id: string) {
+  return useQuery({
+    queryKey: queryKeys.comparison(id),
+    queryFn: () => api<{ comparison: ComparisonDetail; attributes: TasteAttribute[] }>(`/api/comparisons/${id}`),
   })
 }
 
