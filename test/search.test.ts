@@ -4,6 +4,7 @@ import { cachedSearch, normalizeQuery } from '../src/worker/import/search-cache'
 import type { ProductCandidate } from '../src/shared/food'
 import type { ProductSearchProvider } from '../src/worker/import/providers'
 import { call, memberSession } from './helpers'
+import { imageCandidates, naverPstaticAlternate } from '../src/shared/image'
 
 const keyed = (extra: Partial<Env> = {}) => ({ NAVER_HUB_CLIENT_ID: 'hub-id', NAVER_HUB_CLIENT_SECRET: 'hub-secret', ...extra }) as Env
 
@@ -91,14 +92,28 @@ describe('이미지 검색 결과 변환', () => {
 describe('네이버 API HUB 호출', () => {
   it('API HUB 주소와 인증 헤더로 이미지 검색을 부른다', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(SAMPLE))
-    const items = await naverApiHubProvider.search('신라면', keyed())
+    const { items, hasMore } = await naverApiHubProvider.search('신라면', keyed())
     expect(items).toHaveLength(3)
+    expect(hasMore).toBe(true)
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     const u = new URL(url)
     expect(u.origin + u.pathname).toBe('https://naverapihub.apigw.ntruss.com/search/v1/image')
     expect(u.searchParams.get('query')).toBe('신라면')
+    expect(u.searchParams.get('start')).toBe('1')
+    expect(u.searchParams.get('display')).toBe('12')
     expect(init.headers).toEqual({ 'X-NCP-APIGW-API-KEY-ID': 'hub-id', 'X-NCP-APIGW-API-KEY': 'hub-secret' })
     expect(init.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('page로 다음 쪽을 부르고, 결과 끝이면 hasMore가 false', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ ...SAMPLE, total: 30 }))
+    expect((await naverApiHubProvider.search('신라면', keyed(), 2)).hasMore).toBe(true)
+    expect(new URL(fetchMock.mock.calls[0][0] as string).searchParams.get('start')).toBe('13')
+    expect((await naverApiHubProvider.search('신라면', keyed(), 3)).hasMore).toBe(false)
+    expect(new URL(fetchMock.mock.calls[1][0] as string).searchParams.get('start')).toBe('25')
+    // 네이버 start 상한(1000)을 넘지 않는다
+    await naverApiHubProvider.search('신라면', keyed(), 9999)
+    expect(Number(new URL(fetchMock.mock.calls[2][0] as string).searchParams.get('start'))).toBeLessThanOrEqual(1000)
   })
 
   it('인증 실패·네트워크 오류·이상한 응답은 SearchError', async () => {
@@ -135,16 +150,16 @@ describe('검색 결과 하루 캐시', () => {
       id: 'fake',
       label: '가짜',
       isEnabled: () => true,
-      async search(q) {
-        queries.push(q)
+      async search(q, _env, page = 1) {
+        queries.push(page === 1 ? q : `${q}:${page}`)
         if (fail) throw new SearchError('down')
-        return [item]
+        return { items: [item], hasMore: false }
       },
     }
     const cache = await caches.open(`search-test-${crypto.randomUUID()}`)
     const pending: Promise<unknown>[] = []
-    const run = async (q: string) => {
-      const r = await cachedSearch(provider, q, {} as Env, { origin: 'https://tasteguru.test', waitUntil: (p) => pending.push(p), cache })
+    const run = async (q: string, page?: number) => {
+      const r = await cachedSearch(provider, q, {} as Env, { origin: 'https://tasteguru.test', waitUntil: (p) => pending.push(p), cache, page })
       await Promise.all(pending)
       return r
     }
@@ -156,10 +171,18 @@ describe('검색 결과 하루 캐시', () => {
     expect(normalizeQuery('가'.repeat(80))).toHaveLength(50)
   })
 
+  it('쪽마다 따로 캐시한다', async () => {
+    const { queries, run } = await setup()
+    await run('신라면')
+    await run('신라면', 2)
+    await run('신라면', 2)
+    expect(queries).toEqual(['신라면', '신라면:2'])
+  })
+
   it('같은 검색어는 두 번째부터 외부 API를 부르지 않는다', async () => {
     const { queries, run } = await setup()
-    expect(await run('신라면')).toEqual({ items: [item], cached: false })
-    expect(await run('  신라면 ')).toEqual({ items: [item], cached: true })
+    expect(await run('신라면')).toEqual({ items: [item], hasMore: false, cached: false })
+    expect(await run('  신라면 ')).toEqual({ items: [item], hasMore: false, cached: true })
     expect(queries).toEqual(['신라면'])
     await run('진라면')
     expect(queries).toEqual(['신라면', '진라면'])
@@ -172,5 +195,21 @@ describe('검색 결과 하루 캐시', () => {
     setFail(false)
     expect((await run('신라면')).cached).toBe(false)
     expect(queries).toHaveLength(2)
+  })
+})
+
+describe('사진 대체 주소', () => {
+  it('네이버 phinf 주소는 https pstatic 주소로 바꿔 본다', () => {
+    expect(naverPstaticAlternate('https://shop1.phinf.naver.net/20231020_97/a_JPEG/b.jpg')).toBe('https://shop-phinf.pstatic.net/20231020_97/a_JPEG/b.jpg')
+    expect(naverPstaticAlternate('http://shopping.phinf.naver.net/main_1/2.jpg')).toBe('https://shopping-phinf.pstatic.net/main_1/2.jpg')
+    expect(naverPstaticAlternate('https://cdn2.halfclub.com/c.jpg')).toBeNull()
+    expect(naverPstaticAlternate('이상한 주소')).toBeNull()
+  })
+
+  it('원본 → 대체 주소 → 미리보기 순서, 중복 없이', () => {
+    const thumb = 'https://search.pstatic.net/common/?type=b150&src=x'
+    expect(imageCandidates('https://shop1.phinf.naver.net/a.jpg', thumb)).toEqual(['https://shop1.phinf.naver.net/a.jpg', 'https://shop-phinf.pstatic.net/a.jpg', thumb])
+    expect(imageCandidates('https://x.com/a.jpg', 'https://x.com/a.jpg')).toEqual(['https://x.com/a.jpg'])
+    expect(imageCandidates(null, thumb)).toEqual([thumb])
   })
 })

@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Camera, Link2, PencilLine, Search, X } from 'lucide-react'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Camera, ChevronLeft, ChevronRight, Link2, PencilLine, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { emptyFields, FoodFields, toFoodBody, type FoodFieldValues } from '@/client/components/food/FoodFields'
@@ -11,8 +11,9 @@ import { Input } from '@/client/components/ui/input'
 import { Segmented } from '@/client/components/ui/segmented'
 import { api, HttpError, queryKeys, uploadImage, useConfig } from '@/client/lib/api'
 import { cn } from '@/client/lib/cn'
-import { compressImage } from '@/client/lib/image'
-import { FOOD_KIND_LABEL, MAX_IMAGES, validateFoodInput, type FoodKind, type ImportedProduct, type ProductCandidate } from '@/shared/food'
+import { compressImage, firstLoadableImage } from '@/client/lib/image'
+import { FOOD_KIND_LABEL, MAX_IMAGES, validateFoodInput, type FoodKind, type ImportedProduct, type ProductCandidate, type ProductSearchResponse } from '@/shared/food'
+import { imageCandidates } from '@/shared/image'
 
 type Mode = 'url' | 'manual' | 'search'
 
@@ -21,6 +22,8 @@ interface Photo {
   /** 쇼핑몰 이미지 주소 또는 미리보기용 object URL */
   src: string
   file?: File
+  /** 상품 검색에서 고른 사진 (다른 후보를 고르면 바뀐다) */
+  fromSearch?: boolean
 }
 
 const KIND_OPTIONS = (Object.keys(FOOD_KIND_LABEL) as FoodKind[]).map((value) => ({ value, label: FOOD_KIND_LABEL[value] }))
@@ -40,9 +43,9 @@ function useSimilarFoods(name: string) {
 
 function ModeTabs({ mode, onChange, kind, searchEnabled }: { mode: Mode; onChange: (m: Mode) => void; kind: FoodKind; searchEnabled: boolean }) {
   const tabs: { id: Mode; label: string; icon: typeof Link2; disabled?: boolean; note?: string }[] = [
+    { id: 'search', label: '네이버 검색', icon: Search, disabled: !searchEnabled, note: searchEnabled ? undefined : '준비 중' },
     { id: 'url', label: '링크 붙여넣기', icon: Link2, disabled: kind === 'delivery', note: kind === 'delivery' ? '배달 메뉴는 직접 입력해 주세요' : undefined },
     { id: 'manual', label: '직접 입력', icon: PencilLine },
-    { id: 'search', label: '상품 검색', icon: Search, disabled: !searchEnabled, note: searchEnabled ? undefined : '준비 중' },
   ]
   return (
     <div role="tablist" aria-label="입력 방법" className="grid grid-cols-3 gap-2">
@@ -77,10 +80,14 @@ export function FoodNewPage() {
   const compareTitle = (useLocation().state as { comparisonTitle?: string } | null)?.comparisonTitle
   const { data: config } = useConfig()
   const [kind, setKind] = useState<FoodKind>('product')
-  const [mode, setMode] = useState<Mode>('url')
+  // 기본은 네이버 검색. 검색을 쓸 수 없으면 링크 붙여넣기
+  const [chosenMode, setMode] = useState<Mode | null>(null)
+  const searchEnabled = !!config?.productSearch.enabled
+  const mode: Mode = chosenMode ?? (config && !searchEnabled ? 'url' : 'search')
   const [link, setLink] = useState('')
   const [imported, setImported] = useState<ImportedProduct | null>(null)
   const [searchQ, setSearchQ] = useState('')
+  const [searchTerm, setSearchTerm] = useState('')
   const [picked, setPicked] = useState<ProductCandidate | null>(null)
   const [fields, setFields] = useState<FoodFieldValues>(emptyFields)
   const [photos, setPhotos] = useState<Photo[]>([])
@@ -108,17 +115,31 @@ export function FoodNewPage() {
     },
   })
 
-  const searchProducts = useMutation({
-    mutationFn: (q: string) => api<{ provider: string; items: ProductCandidate[] }>(`/api/import/search?q=${encodeURIComponent(q)}`),
+  const searchProducts = useInfiniteQuery({
+    queryKey: ['import-search', searchTerm],
+    queryFn: ({ pageParam }) => api<ProductSearchResponse>(`/api/import/search?q=${encodeURIComponent(searchTerm)}&page=${pageParam}`),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.hasMore ? last.page + 1 : undefined),
+    enabled: !!searchTerm,
+    staleTime: Infinity,
+    retry: false,
   })
 
-  const pickCandidate = (c: ProductCandidate) => {
+  // 고른 후보 사진이 브라우저에서 열리는지 확인하고, 안 열리면 대체 주소·미리보기 사진으로 저장
+  const [photoCheck, setPhotoCheck] = useState<'idle' | 'checking' | 'failed'>('idle')
+  const pickSeq = useRef(0)
+  const pickCandidate = async (c: ProductCandidate) => {
     setPicked(c)
     setFields((prev) => ({ ...prev, name: c.name, brand: c.brand ?? prev.brand }))
+    const seq = ++pickSeq.current
+    setPhotoCheck('checking')
+    const src = await firstLoadableImage(imageCandidates(c.image, c.thumbnail))
+    if (seq !== pickSeq.current) return
+    setPhotoCheck(src ? 'idle' : 'failed')
     // 이전에 고른 후보 사진은 빼고 새로 고른 사진을 대표로
     setPhotos((prev) => {
-      const rest = prev.filter((x) => x.src !== picked?.image && x.src !== c.image)
-      return c.image ? [{ key: c.image, src: c.image }, ...rest].slice(0, MAX_IMAGES) : rest
+      const rest = prev.filter((x) => !x.fromSearch && x.src !== src)
+      return src ? [{ key: `search:${src}`, src, fromSearch: true }, ...rest].slice(0, MAX_IMAGES) : rest
     })
   }
 
@@ -185,7 +206,10 @@ export function FoodNewPage() {
   }
   const onSearch = (e: FormEvent) => {
     e.preventDefault()
-    if (searchQ.trim()) searchProducts.mutate(searchQ.trim())
+    const q = searchQ.trim()
+    if (!q) return
+    if (q === searchTerm) void searchProducts.refetch()
+    else setSearchTerm(q)
   }
   const onSave = (e: FormEvent) => {
     e.preventDefault()
@@ -193,8 +217,10 @@ export function FoodNewPage() {
     save.mutate()
   }
 
-  const showForm = mode === 'manual' || (mode === 'url' && (imported || importUrl.isError)) || (mode === 'search' && (picked || searchProducts.isError))
-  const candidates = searchProducts.data?.items
+  const searchError = searchProducts.isError && !searchProducts.data
+  const showForm = mode === 'manual' || (mode === 'url' && (imported || importUrl.isError)) || (mode === 'search' && (picked || searchError))
+  const searchPages = dedupePages(searchProducts.data?.pages)
+  const candidates = searchProducts.data ? searchPages.flat() : undefined
 
   return (
     <>
@@ -207,7 +233,7 @@ export function FoodNewPage() {
       <div className="space-y-5">
         <Card className="space-y-5">
           <Segmented legend="어떤 음식인가요?" value={kind} options={KIND_OPTIONS} onChange={changeKind} />
-          <ModeTabs mode={mode} onChange={setMode} kind={kind} searchEnabled={!!config?.productSearch.enabled} />
+          <ModeTabs mode={mode} onChange={setMode} kind={kind} searchEnabled={searchEnabled} />
 
           {mode === 'url' && (
             <form onSubmit={onImport} className="space-y-2">
@@ -255,46 +281,38 @@ export function FoodNewPage() {
                     maxLength={50}
                     aria-describedby="search-help"
                   />
-                  <Button type="submit" disabled={!searchQ.trim() || searchProducts.isPending}>
-                    {searchProducts.isPending ? '찾는 중…' : '검색'}
+                  <Button type="submit" disabled={!searchQ.trim() || searchProducts.isLoading}>
+                    {searchProducts.isLoading ? '찾는 중…' : '검색'}
                   </Button>
                 </div>
                 <p id="search-help" className="text-sm text-muted" aria-live="polite">
-                  {searchProducts.isError ? (
+                  {searchError ? (
                     <span className="text-danger">{searchProducts.error instanceof HttpError ? searchProducts.error.message : '검색하지 못했어요. 직접 입력해 주세요.'}</span>
                   ) : candidates && !candidates.length ? (
                     '검색 결과가 없어요. 다른 이름으로 찾거나 직접 입력해 주세요.'
+                  ) : picked && photoCheck === 'checking' ? (
+                    '사진을 확인하는 중이에요…'
+                  ) : picked && photoCheck === 'failed' ? (
+                    <span className="text-danger">이 사진은 불러올 수 없어요. 다른 사진을 고르거나 직접 올려 주세요.</span>
                   ) : picked ? (
                     '사진과 이름을 채웠어요. 내용을 확인하고 가격·브랜드는 직접 입력해 주세요.'
                   ) : candidates ? (
-                    '맞는 상품 사진을 골라 주세요.'
+                    '맞는 상품 사진을 골라 주세요. 옆으로 넘기면 더 많은 결과를 볼 수 있어요.'
                   ) : (
                     `${config?.productSearch.label ?? '검색'}으로 상품 사진과 이름을 찾아요.`
                   )}
                 </p>
               </form>
               {!!candidates?.length && (
-                <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4" aria-label="검색 결과">
-                  {candidates.map((c, i) => {
-                    const selected = picked?.image === c.image
-                    return (
-                      <li key={c.image ?? i}>
-                        <button
-                          type="button"
-                          onClick={() => pickCandidate(c)}
-                          aria-pressed={selected}
-                          className={cn(
-                            'flex h-full w-full flex-col gap-1 rounded-xl border-2 border-line p-1 text-left text-xs',
-                            selected ? 'bg-primary shadow-retro-sm' : 'bg-surface',
-                          )}
-                        >
-                          <FoodImg src={c.thumbnail ?? c.image} alt="" className="aspect-square w-full rounded-lg" />
-                          <span className="line-clamp-2">{c.name || '이름 없음'}</span>
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
+                <CandidateSlides
+                  pages={searchPages}
+                  pickedImage={picked?.image ?? null}
+                  onPick={pickCandidate}
+                  hasMore={!!searchProducts.hasNextPage}
+                  loadingMore={searchProducts.isFetchingNextPage}
+                  loadMoreFailed={searchProducts.isFetchNextPageError}
+                  onLoadMore={() => void searchProducts.fetchNextPage()}
+                />
               )}
             </div>
           )}
@@ -382,5 +400,133 @@ export function FoodNewPage() {
         )}
       </div>
     </>
+  )
+}
+
+/** 여러 쪽의 검색 결과에서 앞쪽에 이미 나온 사진을 뺀다 */
+function dedupePages(pages: ProductSearchResponse[] | undefined): ProductCandidate[][] {
+  const seen = new Set<string>()
+  return (pages ?? []).map((p) =>
+    p.items.filter((c) => {
+      const k = c.image ?? c.thumbnail ?? c.name
+      if (seen.has(k)) return false
+      seen.add(k)
+      return true
+    }),
+  )
+}
+
+/** 검색 결과를 한 쪽(12개)씩 옆으로 넘기는 슬라이드. 마지막 쪽에서 넘기면 다음 결과를 불러온다 */
+function CandidateSlides({
+  pages,
+  pickedImage,
+  onPick,
+  hasMore,
+  loadingMore,
+  loadMoreFailed,
+  onLoadMore,
+}: {
+  pages: ProductCandidate[][]
+  pickedImage: string | null
+  onPick: (c: ProductCandidate) => void
+  hasMore: boolean
+  loadingMore: boolean
+  loadMoreFailed: boolean
+  onLoadMore: () => void
+}) {
+  const [slide, setSlide] = useState(0)
+  // 다음 쪽을 불러오는 중에 "다음"을 누르면, 다 불러온 뒤 그 쪽으로 넘어간다
+  const [wantSlide, setWantSlide] = useState<number | null>(null)
+  const touchX = useRef<number | null>(null)
+
+  // 새 검색이면 첫 쪽으로
+  const firstKey = pages[0]?.[0]?.image ?? ''
+  useEffect(() => {
+    setSlide(0)
+    setWantSlide(null)
+  }, [firstKey])
+
+  useEffect(() => {
+    if (wantSlide != null && wantSlide < pages.length) {
+      setSlide(wantSlide)
+      setWantSlide(null)
+    } else if (wantSlide != null && !hasMore) setWantSlide(null)
+  }, [wantSlide, pages.length, hasMore])
+
+  const canNext = slide < pages.length - 1 || hasMore
+  const next = () => {
+    if (slide < pages.length - 1) setSlide(slide + 1)
+    else if (hasMore && !loadingMore) {
+      setWantSlide(slide + 1)
+      onLoadMore()
+    }
+  }
+  const prev = () => setSlide((s) => Math.max(0, s - 1))
+
+  const waiting = wantSlide != null && loadingMore
+
+  return (
+    <div className="space-y-2">
+      <div
+        className="overflow-hidden"
+        role="region"
+        aria-label="검색 결과"
+        aria-roledescription="슬라이드"
+        onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
+        onTouchEnd={(e) => {
+          if (touchX.current == null) return
+          const dx = e.changedTouches[0].clientX - touchX.current
+          touchX.current = null
+          if (dx < -40) next()
+          else if (dx > 40) prev()
+        }}
+      >
+        <div className="flex transition-transform duration-300 ease-out motion-reduce:transition-none" style={{ transform: `translateX(-${slide * 100}%)` }}>
+          {pages.map((items, pi) => (
+            <ul
+              key={pi}
+              className="grid w-full shrink-0 auto-rows-min grid-cols-3 gap-2 px-0.5 pb-1 sm:grid-cols-4"
+              aria-label={`${pi + 1}쪽`}
+              aria-hidden={pi !== slide}
+              inert={pi !== slide}
+            >
+              {items.map((c, i) => {
+                const selected = pickedImage === c.image
+                return (
+                  <li key={c.image ?? i}>
+                    <button
+                      type="button"
+                      onClick={() => onPick(c)}
+                      aria-pressed={selected}
+                      className={cn(
+                        'flex h-full w-full flex-col gap-1 rounded-xl border-2 border-line p-1 text-left text-xs',
+                        selected ? 'bg-primary shadow-retro-sm' : 'bg-surface',
+                      )}
+                    >
+                      <FoodImg src={c.thumbnail ?? c.image} alt="" className="aspect-square w-full rounded-lg" />
+                      <span className="line-clamp-2">{c.name || '이름 없음'}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          ))}
+        </div>
+      </div>
+      {loadMoreFailed && <p className="text-center text-sm text-danger">다음 결과를 불러오지 못했어요. ‘다음’을 다시 눌러 주세요.</p>}
+      <div className="flex items-center justify-between gap-2">
+        <Button size="sm" variant="secondary" onClick={prev} disabled={slide <= 0} aria-label="이전 결과">
+          <ChevronLeft size={18} aria-hidden />
+          이전
+        </Button>
+        <span className="text-sm text-muted" aria-live="polite">
+          {waiting ? '불러오는 중…' : `${slide + 1} / ${pages.length}${hasMore ? '+' : ''}쪽`}
+        </span>
+        <Button size="sm" variant="secondary" onClick={next} disabled={!canNext || waiting} aria-label="다음 결과">
+          다음
+          <ChevronRight size={18} aria-hidden />
+        </Button>
+      </div>
+    </div>
   )
 }

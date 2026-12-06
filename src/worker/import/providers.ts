@@ -10,16 +10,25 @@ export interface ProductSearchProvider {
   label: string
   /** 필요한 키가 모두 설정됐는지 */
   isEnabled(env: Env): boolean
-  /** 검색어로 상품 후보를 찾는다. 실패하면 SearchError */
-  search(query: string, env: Env): Promise<ProductCandidate[]>
+  /** 검색어로 상품 후보를 찾는다(page는 1부터). 실패하면 SearchError */
+  search(query: string, env: Env, page?: number): Promise<SearchPage>
+}
+
+export interface SearchPage {
+  items: ProductCandidate[]
+  /** 다음 쪽이 더 있는지 */
+  hasMore: boolean
 }
 
 export class SearchError extends Error {}
 
 const NAVER_HUB_IMAGE_URL = 'https://naverapihub.apigw.ntruss.com/search/v1/image'
 const SEARCH_TIMEOUT_MS = 8000
-const SEARCH_DISPLAY = 20
-export const SEARCH_MAX_RESULTS = 12
+/** 한 쪽(슬라이드)에 보여 줄 검색 결과 수 */
+export const SEARCH_PAGE_SIZE = 12
+/** 네이버 검색 API의 start 상한 */
+const NAVER_MAX_START = 1000
+export const SEARCH_MAX_PAGE = Math.floor((NAVER_MAX_START - 1) / SEARCH_PAGE_SIZE) + 1
 
 /** NAVER API HUB 키. NAVER_HUB_* 이름을 우선하고, NAVER_* 이름도 받는다 */
 export function naverHubKeys(env: Env): { id: string; secret: string } | null {
@@ -79,7 +88,6 @@ export function toCandidates(items: NaverImageItem[], provider: string): Product
       url: null,
       provider,
     })
-    if (out.length >= SEARCH_MAX_RESULTS) break
   }
   return out
 }
@@ -94,10 +102,12 @@ export const naverApiHubProvider: ProductSearchProvider = {
   id: 'naver-api-hub',
   label: '네이버 검색',
   isEnabled: (env) => !!naverHubKeys(env),
-  async search(query, env) {
+  async search(query, env, page = 1) {
     const keys = naverHubKeys(env)
     if (!keys) throw new SearchError('naver keys not configured')
-    const url = `${NAVER_HUB_IMAGE_URL}?${new URLSearchParams({ query, display: String(SEARCH_DISPLAY), sort: 'sim', filter: 'large' })}`
+    const start = (Math.min(Math.max(1, Math.floor(page)), SEARCH_MAX_PAGE) - 1) * SEARCH_PAGE_SIZE + 1
+    const params = { query, display: String(SEARCH_PAGE_SIZE), start: String(start), sort: 'sim', filter: 'large' }
+    const url = `${NAVER_HUB_IMAGE_URL}?${new URLSearchParams(params)}`
     let res: Response
     try {
       res = await fetch(url, {
@@ -111,9 +121,11 @@ export const naverApiHubProvider: ProductSearchProvider = {
       const body = await res.text().catch(() => '')
       throw new SearchError(`naver ${res.status}: ${body.slice(0, 200)}`)
     }
-    const data = await res.json<{ items?: NaverImageItem[] }>().catch(() => null)
+    const data = await res.json<{ items?: NaverImageItem[]; total?: number }>().catch(() => null)
     if (!data || !Array.isArray(data.items)) throw new SearchError('naver response has no items')
-    return toCandidates(data.items, this.id)
+    const total = Math.min(Number(data.total) || 0, NAVER_MAX_START)
+    const hasMore = data.items.length > 0 && start + SEARCH_PAGE_SIZE <= total && start + SEARCH_PAGE_SIZE <= NAVER_MAX_START
+    return { items: toCandidates(data.items, this.id), hasMore }
   },
 }
 

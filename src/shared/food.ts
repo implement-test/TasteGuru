@@ -307,3 +307,11 @@ export interface ProductCandidate {
   url: string | null
   provider: string
 }
+
+/** GET /api/import/search 응답 */
+export interface ProductSearchResponse {
+  provider: string
+  items: ProductCandidate[]
+  page: number
+  hasMore: boolean
+}
