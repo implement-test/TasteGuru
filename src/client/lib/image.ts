@@ -20,3 +20,25 @@ export async function compressImage(file: File): Promise<Blob> {
   if (!jpeg) throw new Error('사진을 처리하지 못했어요.')
   return jpeg
 }
+
+/** 브라우저에서 실제로 열리는 첫 번째 사진 주소. 모두 실패하면 null */
+export async function firstLoadableImage(urls: string[], timeoutMs = 8000): Promise<string | null> {
+  for (const url of urls) {
+    const ok = await new Promise<boolean>((resolve) => {
+      const img = new Image()
+      img.referrerPolicy = 'no-referrer'
+      const t = setTimeout(() => resolve(false), timeoutMs)
+      img.onload = () => {
+        clearTimeout(t)
+        resolve(img.naturalWidth > 0)
+      }
+      img.onerror = () => {
+        clearTimeout(t)
+        resolve(false)
+      }
+      img.src = url
+    })
+    if (ok) return url
+  }
+  return null
+}

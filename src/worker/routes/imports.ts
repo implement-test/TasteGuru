@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
-import type { ProductCandidate } from '../../shared/food'
+import type { ProductSearchResponse } from '../../shared/food'
 import { fail, type AppEnv } from '../app'
-import { activeProvider, SearchError } from '../import/providers'
+import { activeProvider, SEARCH_MAX_PAGE, SearchError } from '../import/providers'
 import { cachedSearch } from '../import/search-cache'
 import { ImportError, importFromUrl } from '../import/url'
 
@@ -18,18 +18,21 @@ imports.post('/import/url', async (c) => {
   }
 })
 
-// API 상품 검색: 공급자 키가 없으면 501, 외부 API 실패는 502. 같은 검색어는 하루 캐시
+// API 상품 검색(page=1부터, 한 쪽 12개): 공급자 키가 없으면 501, 외부 API 실패는 502. 같은 검색어는 하루 캐시
 imports.get('/import/search', async (c) => {
   const provider = activeProvider(c.env)
   if (!provider) return fail(c, 501, 'search_not_configured', '상품 검색은 준비 중이에요.')
   const q = c.req.query('q')?.trim()
   if (!q) return fail(c, 400, 'invalid_query', '검색어를 입력해 주세요.')
+  const page = Number(c.req.query('page') ?? 1)
+  if (!Number.isInteger(page) || page < 1 || page > SEARCH_MAX_PAGE) return fail(c, 400, 'invalid_page', '더 볼 수 있는 검색 결과가 없어요.')
   try {
-    const { items, cached } = await cachedSearch(provider, q, c.env, {
+    const { items, hasMore, cached } = await cachedSearch(provider, q, c.env, {
       origin: new URL(c.req.url).origin,
       waitUntil: (p) => c.executionCtx.waitUntil(p),
+      page,
     })
-    const body: { provider: string; items: ProductCandidate[] } = { provider: provider.id, items }
+    const body: ProductSearchResponse = { provider: provider.id, items, page, hasMore }
     return c.json(body, 200, { 'x-search-cache': cached ? 'hit' : 'miss' })
   } catch (e) {
     if (!(e instanceof SearchError)) throw e
