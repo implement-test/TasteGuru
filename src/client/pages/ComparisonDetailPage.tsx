@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
+import { BackLink } from '@/client/components/BackLink'
 import { Link, useNavigate, useParams } from 'react-router'
 import { EmptyState } from '@/client/components/EmptyState'
 import { FoodImg } from '@/client/components/food/FoodImage'
@@ -113,24 +114,42 @@ function HeaderEditor({ c, onDone }: { c: ComparisonDetail; onDone: () => void }
 }
 
 function FoodHeader({ food, index, count, onMove, onRemove }: { food: ComparisonFood; index: number; count: number; onMove: (dir: -1 | 1) => void; onRemove: () => void }) {
+  // 순서 바꾸기·빼기는 작은 버튼을 나란히 두지 않고 "⋯" 메뉴 안에 큰 버튼으로 (잘못 눌러 빼는 일 방지)
+  const [open, setOpen] = useState(false)
+  const item = 'flex min-h-10 w-full items-center gap-1 rounded-lg px-1.5 text-left text-sm whitespace-nowrap hover:bg-surface-2 disabled:opacity-30'
   return (
-    <div className="flex flex-col gap-1.5">
-      <Link to={`/foods/${food.id}`} className="flex flex-col gap-1 text-ink no-underline">
-        <FoodImg src={food.thumbnail} className="aspect-square w-full rounded-lg border-2 border-line text-2xl" />
+    <div className="flex flex-col gap-1">
+      <div className="flex items-start gap-1">
+        <Link to={`/foods/${food.id}`} className="flex min-w-0 flex-1 flex-col gap-1 text-ink no-underline">
+          <FoodImg src={food.thumbnail} className="size-14 rounded-lg border-2 border-line text-xl md:aspect-square md:size-auto md:w-full md:text-2xl" />
+        </Link>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="flex size-10 shrink-0 items-center justify-center rounded-lg hover:bg-surface-2"
+          aria-label={`${food.name} 순서 바꾸기·빼기`}
+        >
+          <MoreHorizontal size={20} aria-hidden />
+        </button>
+      </div>
+      <Link to={`/foods/${food.id}`} className="flex flex-col text-ink no-underline">
         <span className="line-clamp-2 text-sm leading-snug font-semibold">{food.name}</span>
         {(food.brand || food.storeName) && <span className="truncate text-xs font-normal text-muted">{food.brand ?? food.storeName}</span>}
       </Link>
-      <div className="flex items-center gap-0.5">
-        <button type="button" onClick={() => onMove(-1)} disabled={index === 0} className="rounded-md p-1 hover:bg-surface-2 disabled:opacity-30" aria-label={`${food.name} 왼쪽으로`}>
-          <ChevronLeft size={16} aria-hidden />
-        </button>
-        <button type="button" onClick={() => onMove(1)} disabled={index === count - 1} className="rounded-md p-1 hover:bg-surface-2 disabled:opacity-30" aria-label={`${food.name} 오른쪽으로`}>
-          <ChevronRight size={16} aria-hidden />
-        </button>
-        <button type="button" onClick={onRemove} className="ml-auto rounded-md p-1 text-danger hover:bg-surface-2" aria-label={`${food.name} 묶음에서 빼기`}>
-          <X size={16} aria-hidden />
-        </button>
-      </div>
+      {open && (
+        <div className="rounded-lg border-2 border-line bg-surface p-1 shadow-retro-sm">
+          <button type="button" className={item} aria-label={`${food.name} 왼쪽으로`} disabled={index === 0} onClick={() => (onMove(-1), setOpen(false))}>
+            <ChevronLeft size={16} aria-hidden /> 왼쪽
+          </button>
+          <button type="button" className={item} aria-label={`${food.name} 오른쪽으로`} disabled={index === count - 1} onClick={() => (onMove(1), setOpen(false))}>
+            <ChevronRight size={16} aria-hidden /> 오른쪽
+          </button>
+          <button type="button" className={`${item} text-danger`} aria-label={`${food.name} 묶음에서 빼기`} onClick={() => (setOpen(false), onRemove())}>
+            <X size={16} aria-hidden /> 빼기
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -172,11 +191,11 @@ function CompareTable({ data, mode }: { data: Data; mode: Mode }) {
           </caption>
           <thead>
             <tr>
-              <th scope="col" className="sticky left-0 z-[1] min-w-24 border-b-2 border-line bg-surface p-2 text-left align-bottom">
+              <th scope="col" className="sticky left-0 z-[1] w-20 min-w-20 border-b-2 border-line bg-surface p-2 text-left align-bottom md:min-w-24">
                 항목
               </th>
               {items.map((f, i) => (
-                <th key={f.id} scope="col" className="w-36 min-w-36 max-w-36 border-b-2 border-l-2 border-line/15 p-2 text-left align-top font-normal">
+                <th key={f.id} scope="col" className="w-28 min-w-28 max-w-28 border-b-2 border-l-2 border-line/15 p-2 text-left align-top font-normal md:w-36 md:min-w-36 md:max-w-36">
                   <FoodHeader
                     food={f}
                     index={i}
@@ -213,7 +232,7 @@ function CompareTable({ data, mode }: { data: Data; mode: Mode }) {
                       value={f.myRating?.overall ?? ''}
                       onChange={(e) => edit.mutate({ foodId: f.id, overall: Number(e.target.value) })}
                       aria-label={`${f.name} 내 종합 점수`}
-                      className="min-h-10 w-full rounded-lg border-2 border-line bg-surface px-1 text-ink"
+                      className="min-h-10 w-full rounded-lg border-2 border-line bg-surface px-1 text-base text-ink"
                     >
                       {!f.myRating && <option value="">고르기</option>}
                       {[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map((n) => (
@@ -229,8 +248,10 @@ function CompareTable({ data, mode }: { data: Data; mode: Mode }) {
             </tr>
             {attributes.map((a) => (
               <tr key={a.id} className="border-b-2 border-line/15 last:border-b-0">
-                <th scope="row" className="sticky left-0 z-[1] bg-surface p-2 text-left font-medium whitespace-nowrap">
-                  <span aria-hidden>{a.emoji}</span> {a.name}
+                <th scope="row" className="sticky left-0 z-[1] bg-surface p-2 text-left font-medium">
+                  <span className="flex flex-col items-start leading-tight md:flex-row md:items-center md:gap-1 md:whitespace-nowrap">
+                    <span aria-hidden>{a.emoji}</span> {a.name}
+                  </span>
                 </th>
                 {items.map((f) => {
                   const stat = f.attributeStats.find((s) => s.attributeId === a.id)
@@ -253,7 +274,7 @@ function CompareTable({ data, mode }: { data: Data; mode: Mode }) {
                           title={f.myRating ? undefined : '종합 점수를 먼저 골라 주세요'}
                           onChange={(e) => edit.mutate({ foodId: f.id, attributeId: a.id, value: e.target.value === '' ? null : Number(e.target.value) })}
                           aria-label={`${f.name} 내 ${a.name} 강도`}
-                          className="min-h-10 w-full rounded-lg border-2 border-line bg-surface/80 px-1 text-ink disabled:opacity-40"
+                          className="min-h-10 w-full rounded-lg border-2 border-line bg-surface/80 px-1 text-base text-ink disabled:opacity-40"
                         >
                           <option value="">–</option>
                           {[0, 1, 2, 3, 4, 5].map((n) => (
@@ -349,7 +370,7 @@ function AddFoods({ c }: { c: ComparisonDetail }) {
           )}
           <p className="text-sm">
             없는 음식이면{' '}
-            <Link to={`/foods/new?compare=${c.id}`} state={{ comparisonTitle: c.title }}>
+            <Link to={`/foods/new?compare=${c.id}`} state={{ comparisonTitle: c.title }} className="inline-flex min-h-11 items-center">
               새로 등록해서 넣기
             </Link>
           </p>
@@ -387,9 +408,7 @@ export function ComparisonDetailPage() {
 
   return (
     <div className="space-y-5">
-      <Link to="/compare" className="inline-flex items-center gap-1 text-sm">
-        <ArrowLeft size={16} aria-hidden /> 묶음 목록
-      </Link>
+      <BackLink fallback="/compare" label="묶음 목록" />
 
       {editing ? (
         <Card>

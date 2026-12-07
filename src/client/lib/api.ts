@@ -40,6 +40,7 @@ export const queryKeys = {
   comparisons: ['comparisons'] as const,
   comparison: (id: string) => ['comparison', id] as const,
   food: (id: string) => ['food', id] as const,
+  purchasePlaces: ['purchase-places'] as const,
 }
 
 /** 로그인 사용자. 로그인하지 않았으면 null */
@@ -126,4 +127,9 @@ export async function uploadImage(foodId: string, blob: Blob) {
   const body = (await res.json().catch(() => null)) as ApiError | null
   if (!res.ok) throw new HttpError(res.status, body?.error ?? 'unknown', body?.message ?? '사진을 올리지 못했어요.')
   return body as unknown as { id: string; src: string }
+}
+
+/** 내가 최근에 적은 구입처 (구입 내역 빠른 입력용) */
+export function usePurchasePlaces() {
+  return useQuery({ queryKey: queryKeys.purchasePlaces, queryFn: () => api<string[]>('/api/purchase-places'), staleTime: 5 * 60_000 })
 }

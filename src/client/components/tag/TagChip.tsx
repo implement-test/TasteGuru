@@ -27,7 +27,7 @@ export function TagToggle({ tag, pressed, className, ...props }: { tag: Pick<Tag
       type="button"
       aria-pressed={pressed}
       className={cn(
-        'inline-flex min-h-9 max-w-full items-center gap-1 rounded-full border-2 border-line px-3 text-sm font-medium text-ink',
+        'inline-flex min-h-10 max-w-full shrink-0 items-center gap-1 rounded-full border-2 border-line px-3 text-sm font-medium text-ink',
         pressed ? cn(TAG_BG[tag.color], 'font-bold shadow-retro-sm') : 'border-dashed bg-surface',
         className,
       )}

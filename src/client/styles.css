@@ -149,3 +149,32 @@
     }
   }
 }
+
+/* 아이폰은 글자가 16px보다 작은 입력칸을 누르면 화면을 확대한다. '작게' 글자 크기에서도 입력칸은 16px 유지 */
+@media (pointer: coarse) {
+  :root[data-font-size='sm'] :is(input:not([type='radio'], [type='checkbox']), select, textarea) {
+    font-size: 16px;
+  }
+}
+
+/* 옆으로 미는 줄: 스크롤 막대 숨김 */
+.scroll-row {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.scroll-row::-webkit-scrollbar {
+  display: none;
+}
+
+/* 화면 아래 고정 바: 휴대폰에서는 하단 탭 위에, 입력 중(탭 숨김)에는 맨 아래에 */
+.sticky-above-nav {
+  bottom: calc(3.5rem + 2px + env(safe-area-inset-bottom) + 0.5rem);
+}
+:root[data-typing] .sticky-above-nav {
+  bottom: 0.5rem;
+}
+@media (min-width: 48rem) {
+  .sticky-above-nav {
+    bottom: 1rem;
+  }
+}

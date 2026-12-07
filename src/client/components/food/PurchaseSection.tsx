@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, Pencil, Plus, ShoppingBag, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { cn } from '@/client/lib/cn'
 import { Button } from '@/client/components/ui/button'
 import { Card, CardTitle } from '@/client/components/ui/card'
 import { Input } from '@/client/components/ui/input'
-import { api, HttpError, queryKeys } from '@/client/lib/api'
+import { api, HttpError, queryKeys, usePurchasePlaces } from '@/client/lib/api'
 import { won } from '@/client/lib/format'
 import { PURCHASE_NOTE_MAX, VOLUME_MAX, placeLink, validatePurchaseInput, type FoodDetail, type PurchaseView } from '@/shared/food'
 
@@ -17,13 +18,33 @@ interface PurchaseFormValues {
   note: string
 }
 
-/** 기기 시간 기준 오늘 (YYYY-MM-DD) */
-const today = () => {
+/** 기기 시간 기준 오늘에서 daysAgo일 전 (YYYY-MM-DD) */
+const localDate = (daysAgo = 0) => {
   const d = new Date()
+  d.setDate(d.getDate() - daysAgo)
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 }
+const today = () => localDate(0)
 
 const digits = (v: string) => v.replace(/[^\d]/g, '')
+/** 가격 칸 표시: 11480 → 11,480 */
+const withCommas = (v: string) => (digits(v) ? Number(digits(v)).toLocaleString('ko-KR') : '')
+
+const quickChip = 'inline-flex min-h-9 shrink-0 items-center rounded-full border-2 border-line px-3 text-sm font-medium'
+
+/** 입력칸 아래 빠른 선택 칩 */
+function QuickChips({ label, options, value, onPick }: { label: string; options: { value: string; label: string }[]; value: string; onPick: (v: string) => void }) {
+  if (!options.length) return null
+  return (
+    <div role="group" aria-label={label} className="scroll-row flex gap-1.5 overflow-x-auto pt-1">
+      {options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onPick(o.value)} className={cn(quickChip, value === o.value ? 'bg-primary' : 'bg-surface')}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 const toBody = (v: PurchaseFormValues) => ({
   purchasedOn: v.purchasedOn,
@@ -46,19 +67,21 @@ function placeLabel(url: string) {
   }
 }
 
-function PurchaseForm({ foodId, initial, onDone }: { foodId: string; initial?: PurchaseView; onDone: () => void }) {
+function PurchaseForm({ foodId, initial, last, onDone }: { foodId: string; initial?: PurchaseView; last?: PurchaseView; onDone: () => void }) {
   const qc = useQueryClient()
   const [v, setV] = useState<PurchaseFormValues>(() => ({
     purchasedOn: initial?.purchasedOn ?? today(),
     place: initial?.place ?? '',
-    volume: initial?.volume ?? '',
+    // 새로 적을 때는 이 음식의 지난 구입 용량을 미리 채운다
+    volume: initial ? (initial.volume ?? '') : (last?.volume ?? ''),
     quantity: initial ? (initial.quantity != null ? String(initial.quantity) : '') : '1',
-    price: initial?.price != null ? String(initial.price) : '',
+    price: initial?.price != null ? withCommas(String(initial.price)) : '',
     note: initial?.note ?? '',
   }))
   const [error, setError] = useState<string | null>(null)
   const set = (key: keyof PurchaseFormValues) => (e: React.ChangeEvent<HTMLInputElement>) => setV((prev) => ({ ...prev, [key]: e.target.value }))
   const idp = initial ? `purchase-${initial.id}` : 'purchase-new'
+  const places = usePurchasePlaces()
 
   const save = useMutation({
     mutationFn: async () => {
@@ -71,6 +94,7 @@ function PurchaseForm({ foodId, initial, onDone }: { foodId: string; initial?: P
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.food(foodId) })
+      qc.invalidateQueries({ queryKey: queryKeys.purchasePlaces })
       onDone()
     },
     onError: (e) => setError(e instanceof HttpError || e instanceof Error ? e.message : '저장하지 못했어요.'),
@@ -89,12 +113,28 @@ function PurchaseForm({ foodId, initial, onDone }: { foodId: string; initial?: P
             구입일 <span className="text-danger">*</span>
           </label>
           <Input id={`${idp}-date`} type="date" value={v.purchasedOn} onChange={set('purchasedOn')} required max={today()} />
+          <QuickChips
+            label="구입일 빠른 선택"
+            value={v.purchasedOn}
+            onPick={(d) => setV((prev) => ({ ...prev, purchasedOn: d }))}
+            options={[
+              { value: localDate(0), label: '오늘' },
+              { value: localDate(1), label: '어제' },
+              { value: localDate(2), label: '그저께' },
+            ]}
+          />
         </div>
         <div className="space-y-1">
           <label htmlFor={`${idp}-place`} className="block font-semibold">
             구입처 <span className="text-danger">*</span>
           </label>
           <Input id={`${idp}-place`} required value={v.place} onChange={set('place')} placeholder="예: 쿠팡 또는 https://…" />
+          <QuickChips
+            label="자주 쓴 구입처"
+            value={v.place}
+            onPick={(pl) => setV((prev) => ({ ...prev, place: pl }))}
+            options={(places.data ?? []).map((pl) => ({ value: pl, label: pl }))}
+          />
         </div>
         <div className="space-y-1">
           <label htmlFor={`${idp}-volume`} className="block font-semibold">
@@ -114,7 +154,14 @@ function PurchaseForm({ foodId, initial, onDone }: { foodId: string; initial?: P
               가격 <span className="text-danger">*</span> <span className="font-normal text-sm text-muted">(낸 돈 전체)</span>
             </label>
             <div className="flex items-center gap-2">
-              <Input id={`${idp}-price`} required value={v.price} onChange={set('price')} inputMode="numeric" placeholder="예: 11480" />
+              <Input
+                id={`${idp}-price`}
+                required
+                value={v.price}
+                onChange={(e) => setV((prev) => ({ ...prev, price: withCommas(e.target.value) }))}
+                inputMode="numeric"
+                placeholder="예: 11,480"
+              />
               <span>원</span>
             </div>
           </div>
@@ -208,7 +255,7 @@ export function PurchaseSection({ food }: { food: FoodDetail }) {
         <ShoppingBag size={20} aria-hidden /> 구입 내역 {list.length ? `(${list.length})` : ''}
       </CardTitle>
       {editing === 'new' ? (
-        <PurchaseForm foodId={food.id} onDone={() => setEditing(null)} />
+        <PurchaseForm foodId={food.id} last={list[0]} onDone={() => setEditing(null)} />
       ) : (
         <Button size="sm" variant="secondary" onClick={() => setEditing('new')}>
           <Plus size={16} aria-hidden /> 구입 내역 추가

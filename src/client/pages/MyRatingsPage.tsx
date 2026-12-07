@@ -115,7 +115,7 @@ export function MyRatingsPage() {
             <Input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="이름·메모·태그로 찾기" aria-label="내 평가에서 찾기" className="min-w-0 flex-1" />
             <label className="flex items-center gap-2 text-sm">
               <span className="sr-only">정렬</span>
-              <select value={sort} onChange={(e) => setSort(e.target.value as MyRatingSort)} className="min-h-11 rounded-xl border-2 border-line bg-surface px-2 text-ink">
+              <select value={sort} onChange={(e) => setSort(e.target.value as MyRatingSort)} className="min-h-11 rounded-xl border-2 border-line bg-surface px-2 text-base text-ink">
                 {SORTS.map((s) => (
                   <option key={s.value} value={s.value}>
                     {s.label}

@@ -20,7 +20,8 @@ import { SettingsPage } from './pages/SettingsPage'
 import { TagsPage } from './pages/TagsPage'
 import './styles.css'
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } })
+const queryClient = new QueryClient({ // 앱으로 돌아오면 다시 불러와 가족이 남긴 새 평가를 보여 준다 (30초 안에 다시 돌아오면 생략)
+  defaultOptions: { queries: { refetchOnWindowFocus: true, staleTime: 30_000 } }, })
 
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -33,15 +34,15 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <HomePage /> },
           { path: 'foods/new', element: <FoodNewPage /> },
-          { path: 'foods/:id', element: <FoodDetailPage /> },
-          { path: 'foods/:id/edit', element: <FoodEditPage /> },
+          { path: 'foods/:id', element: <FoodDetailPage />, handle: { title: '음식', back: '/' } },
+          { path: 'foods/:id/edit', element: <FoodEditPage />, handle: { title: '정보 수정', back: '/' } },
           { path: 'compare', element: <ComparisonsPage /> },
-          { path: 'compare/:id', element: <ComparisonDetailPage /> },
+          { path: 'compare/:id', element: <ComparisonDetailPage />, handle: { title: '묶음 비교', back: '/compare' } },
           { path: 'my-ratings', element: <MyRatingsPage /> },
-          { path: 'tags', element: <TagsPage /> },
+          { path: 'tags', element: <TagsPage />, handle: { title: '태그 관리', back: '/' } },
           { path: 'settings', element: <SettingsPage /> },
-          { path: 'changelog', element: <ChangelogPage /> },
-          { element: <RequireAdmin />, children: [{ path: 'admin', element: <AdminPage /> }] },
+          { path: 'changelog', element: <ChangelogPage />, handle: { title: '업데이트 내역', back: '/settings' } },
+          { element: <RequireAdmin />, children: [{ path: 'admin', element: <AdminPage />, handle: { title: '관리', back: '/settings' } }] },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

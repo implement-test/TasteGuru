@@ -79,6 +79,13 @@ describe('구입 내역', () => {
     expect(list[0]).toMatchObject({ canEdit: false, quantity: 1, price: 0, note: null })
   })
 
+  it('내가 적은 구입처를 최근 순으로 준다 (링크는 뺀다)', async () => {
+    const places = async (cookie: string) => (await (await call('/api/purchase-places', { cookie })).json()) as string[]
+    expect(await places(other)).toEqual(['쿠팡'])
+    // member는 링크만 적었으므로 비어 있다
+    expect(await places(member)).toEqual([])
+  })
+
   it('적은 사람·음식 등록자·관리자만 고치고 지운다', async () => {
     const extra = await memberSession('buyer3@test.local')
     const url = `/api/foods/${foodId}/purchases/${purchaseId}`
