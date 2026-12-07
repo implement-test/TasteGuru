@@ -46,10 +46,17 @@ describe('구입 내역', () => {
 
   it('입력 검증', async () => {
     const post = (json: unknown) => call(`/api/foods/${foodId}/purchases`, { method: 'POST', cookie: other, json })
-    expect((await post({ purchasedOn: '2026-02-30' })).status).toBe(400)
-    expect((await post({ purchasedOn: '2026-12-01', quantity: 0 })).status).toBe(400)
-    expect((await post({ purchasedOn: '2026-12-01', price: -5 })).status).toBe(400)
-    expect((await call('/api/foods/nope/purchases', { method: 'POST', cookie: other, json: { purchasedOn: '2026-12-01' } })).status).toBe(404)
+    const ok = { purchasedOn: '2026-12-01', place: '쿠팡', volume: '450g', quantity: 1, price: 3300 }
+    expect((await post({ ...ok, purchasedOn: '2026-02-30' })).status).toBe(400)
+    expect((await post({ ...ok, quantity: 0 })).status).toBe(400)
+    expect((await post({ ...ok, price: -5 })).status).toBe(400)
+    // 구입처·용량·갯수·가격은 필수
+    for (const key of ['place', 'volume', 'quantity', 'price'] as const) {
+      expect((await post({ ...ok, [key]: null })).status).toBe(400)
+      expect((await post({ ...ok, [key]: undefined })).status).toBe(400)
+    }
+    expect((await post({ ...ok, place: '  ' })).status).toBe(400)
+    expect((await call('/api/foods/nope/purchases', { method: 'POST', cookie: other, json: ok })).status).toBe(404)
   })
 
   it('그룹원 누구나 여러 건 추가, 최근 구입일 순으로 보인다', async () => {
@@ -63,22 +70,22 @@ describe('구입 내역', () => {
     await call(`/api/foods/${foodId}/purchases`, {
       method: 'POST',
       cookie: member,
-      json: { purchasedOn: '2026-12-05', place: 'https://www.coupang.com/vp/products/1' },
+      json: { purchasedOn: '2026-12-05', place: 'https://www.coupang.com/vp/products/1', volume: '450g', quantity: 1, price: 0 },
     })
     const list = (await detail(other, foodId)).purchases
     expect(list.map((p) => p.purchasedOn)).toEqual(['2026-12-05', '2026-11-02'])
     expect(list[1]).toMatchObject({ place: '쿠팡', volume: '450g', quantity: 3, price: 9900, note: '로켓프레시', canEdit: true })
     expect(list[1].createdBy?.nickname).toBe('buyer2')
-    expect(list[0]).toMatchObject({ canEdit: false, quantity: null, price: null })
+    expect(list[0]).toMatchObject({ canEdit: false, quantity: 1, price: 0, note: null })
   })
 
   it('적은 사람·음식 등록자·관리자만 고치고 지운다', async () => {
     const extra = await memberSession('buyer3@test.local')
     const url = `/api/foods/${foodId}/purchases/${purchaseId}`
-    const body = { purchasedOn: '2026-11-03', place: '이마트', quantity: 2, price: 7000 }
+    const body = { purchasedOn: '2026-11-03', place: '이마트', volume: '900g', quantity: 2, price: 7000 }
     expect((await call(url, { method: 'PUT', cookie: extra, json: body })).status).toBe(403)
     expect((await call(url, { method: 'PUT', cookie: other, json: body })).status).toBe(200)
-    expect((await detail(member, foodId)).purchases[1]).toMatchObject({ purchasedOn: '2026-11-03', place: '이마트', volume: null, canEdit: true })
+    expect((await detail(member, foodId)).purchases[1]).toMatchObject({ purchasedOn: '2026-11-03', place: '이마트', volume: '900g', note: null, canEdit: true })
     expect((await call(url, { method: 'DELETE', cookie: extra })).status).toBe(403)
     expect((await call(url, { method: 'DELETE', cookie: admin })).status).toBe(204)
     expect((await detail(member, foodId)).purchases).toHaveLength(1)
