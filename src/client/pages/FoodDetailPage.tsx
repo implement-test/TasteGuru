@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Camera, Pencil, Star, Tags, Trash2 } from 'lucide-react'
+import { Camera, Pencil, Star, Tags, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { BackLink } from '@/client/components/BackLink'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { EmptyState } from '@/client/components/EmptyState'
 import { FoodImg } from '@/client/components/food/FoodImage'
@@ -45,7 +46,7 @@ function Gallery({ food }: { food: FoodDetail }) {
 
   return (
     <div className="space-y-2">
-      <FoodImg src={current?.src ?? null} alt={current ? `${food.name} 사진 ${index + 1}` : ''} className="aspect-square w-full rounded-2xl border-2 border-line shadow-retro sm:aspect-[4/3]" />
+      <FoodImg src={current?.src ?? null} alt={current ? `${food.name} 사진 ${index + 1}` : ''} className="aspect-[4/3] w-full rounded-2xl border-2 border-line shadow-retro" />
       <div className="flex flex-wrap items-center gap-2">
         {images.length > 1 &&
           images.map((img, i) => (
@@ -137,7 +138,7 @@ function TagSection({ food }: { food: FoodDetail }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {food.tags.map((t) => (
-        <Link key={t.id} to={`/?tag=${t.id}`} className="inline-flex max-w-full no-underline" aria-label={`${t.name} 태그 음식 보기`}>
+        <Link key={t.id} to={`/?tag=${t.id}`} className="inline-flex min-h-11 max-w-full items-center no-underline" aria-label={`${t.name} 태그 음식 보기`}>
           <TagChip tag={t} className="text-sm" />
         </Link>
       ))}
@@ -250,7 +251,8 @@ function RatingForm({ food, attributes, onDone }: { food: FoodDetail; attributes
           {save.error instanceof HttpError ? save.error.message : '저장하지 못했어요.'}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      {/* 저장 버튼은 화면 아래에 붙어 있어 맛 강도까지 내려가지 않아도 저장할 수 있다 */}
+      <div className="sticky-above-nav sticky z-[5] -mx-2 flex flex-wrap items-center gap-2 rounded-xl border-2 border-line bg-surface/95 p-2 shadow-retro-sm backdrop-blur">
         <Button type="submit" disabled={!overall || save.isPending}>
           {save.isPending ? '저장하는 중…' : mine ? '평가 수정' : '평가 저장'}
         </Button>
@@ -264,8 +266,8 @@ function RatingForm({ food, attributes, onDone }: { food: FoodDetail; attributes
             </Button>
           </>
         )}
+        {!overall && <p className="text-sm text-muted">별점을 고르면 저장할 수 있어요.</p>}
       </div>
-      {!overall && <p className="text-sm text-muted">종합 점수를 고르면 저장할 수 있어요.</p>}
     </form>
   )
 }
@@ -354,9 +356,7 @@ export function FoodDetailPage() {
 
   return (
     <article className="space-y-6">
-      <Link to="/" className="inline-flex items-center gap-1 text-sm">
-        <ArrowLeft size={16} aria-hidden /> 목록
-      </Link>
+      <BackLink fallback="/" label="목록" />
 
       {fromComparison && (
         <p role="status" className="rounded-xl border-2 border-line bg-lavender p-3 text-sm">
@@ -375,6 +375,11 @@ export function FoodDetailPage() {
           <KindBadge kind={food.kind} />
           <h1 className="text-2xl leading-tight">{food.name}</h1>
           {(food.brand || food.storeName) && <p className="text-lg text-muted">{food.brand ?? food.storeName}</p>}
+          {!food.myRating && (
+            <Button className="w-full sm:w-auto" onClick={() => ratingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+              <Star size={18} aria-hidden /> 평가하기
+            </Button>
+          )}
           <TagSection food={food} />
           <dl className="space-y-1 text-sm">
             {food.distributor && (
@@ -418,15 +423,19 @@ export function FoodDetailPage() {
 
       <Card>
         <CardTitle>그룹 평가</CardTitle>
-        <div className="mb-5 flex items-center gap-3">
+        <div className={cn('flex items-center gap-3', food.ratingCount > 0 && 'mb-5')}>
           <span className="font-pixel text-4xl font-bold">{food.avgOverall ?? '–'}</span>
           <div>
             <Stars value={food.avgOverall} size={20} />
             <p className="text-sm text-muted">{food.ratingCount ? `${food.ratingCount}명 평가` : '아직 평가가 없어요'}</p>
           </div>
         </div>
-        <h3 className="mb-3 text-base">맛 프로필 (평균 강도)</h3>
-        <TasteProfile attributes={attributes} stats={food.attributeStats} />
+        {food.ratingCount > 0 && (
+          <>
+            <h3 className="mb-3 text-base">맛 프로필 (평균 강도)</h3>
+            <TasteProfile attributes={attributes} stats={food.attributeStats} />
+          </>
+        )}
       </Card>
 
       <div ref={ratingRef} className="scroll-mt-20">

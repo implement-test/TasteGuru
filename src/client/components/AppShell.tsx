@@ -1,7 +1,9 @@
-import { Columns3, Home, PlusCircle, Settings, Shield, Star, type LucideIcon } from 'lucide-react'
-import { NavLink, Outlet } from 'react-router'
-import { useMe } from '@/client/lib/api'
+import { useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, Columns3, Home, PlusCircle, RefreshCw, Settings, Star, type LucideIcon } from 'lucide-react'
+import { NavLink, Outlet, ScrollRestoration } from 'react-router'
 import { cn } from '@/client/lib/cn'
+import { useGoBack, useRouteHandle, useScrollingDown, useTyping } from '@/client/lib/nav'
+import { usePullToRefresh } from '@/client/lib/pull-refresh'
 import { Logo } from './Logo'
 
 interface NavItem {
@@ -11,6 +13,7 @@ interface NavItem {
   end?: boolean
 }
 
+// 관리 화면은 설정 안의 메뉴로 들어간다 (하단 탭은 늘 5개)
 const NAV: NavItem[] = [
   { to: '/', label: '홈', icon: Home, end: true },
   { to: '/foods/new', label: '음식 추가', icon: PlusCircle },
@@ -19,12 +22,53 @@ const NAV: NavItem[] = [
   { to: '/settings', label: '설정', icon: Settings },
 ]
 
+function MobileHeader() {
+  const handle = useRouteHandle()
+  const goBack = useGoBack(handle?.back ?? '/')
+  const hidden = useScrollingDown()
+  return (
+    <header
+      className={cn(
+        'sticky top-0 z-10 flex min-h-14 items-center gap-1 border-b-2 border-line bg-surface-2/95 px-2 py-1 backdrop-blur transition-transform duration-200 md:hidden',
+        hidden && '-translate-y-full',
+      )}
+    >
+      {handle ? (
+        <>
+          <button type="button" onClick={goBack} className="flex size-11 shrink-0 items-center justify-center rounded-xl text-ink" aria-label="뒤로 가기">
+            <ArrowLeft size={24} aria-hidden />
+          </button>
+          <p className="min-w-0 truncate font-pixel text-lg font-bold">{handle.title}</p>
+        </>
+      ) : (
+        <NavLink to="/" className="flex px-2 no-underline" aria-label="TasteGuru 홈">
+          <Logo className="text-lg" imgClassName="h-12" />
+        </NavLink>
+      )}
+    </header>
+  )
+}
+
+function PullIndicator({ pull, refreshing, ready }: { pull: number; refreshing: boolean; ready: boolean }) {
+  if (!pull && !refreshing) return null
+  return (
+    <div className="pointer-events-none fixed inset-x-0 top-16 z-20 flex justify-center md:hidden" style={{ transform: `translateY(${refreshing ? 0 : pull - 40}px)` }} role="status">
+      <span className="flex items-center gap-1.5 rounded-full border-2 border-line bg-surface px-3 py-1 text-sm shadow-retro-sm">
+        <RefreshCw size={16} aria-hidden className={cn(refreshing && 'animate-spin', !refreshing && ready && 'rotate-180', 'transition-transform')} />
+        {refreshing ? '새로 불러오는 중…' : ready ? '놓으면 새로고침' : '당겨서 새로고침'}
+      </span>
+    </div>
+  )
+}
+
 export function AppShell() {
-  const { data: me } = useMe()
-  const items = me?.role === 'admin' ? [...NAV.slice(0, 4), { to: '/admin', label: '관리', icon: Shield }, NAV[4]] : NAV
+  const qc = useQueryClient()
+  const typing = useTyping()
+  const ptr = usePullToRefresh(() => qc.refetchQueries({ type: 'active' }))
 
   return (
     <div className="min-h-dvh md:flex">
+      <ScrollRestoration />
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:p-2">
         본문으로 건너뛰기
       </a>
@@ -35,7 +79,7 @@ export function AppShell() {
           <Logo />
         </NavLink>
         <nav aria-label="주 메뉴" className="flex flex-col gap-1.5">
-          {items.map((item) => (
+          {NAV.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -57,31 +101,30 @@ export function AppShell() {
         </NavLink>
       </aside>
 
-      {/* 모바일: 상단 바 */}
-      <header className="sticky top-0 z-10 flex items-center justify-between border-b-2 border-line bg-surface-2/95 px-4 py-1 backdrop-blur md:hidden">
-        <NavLink to="/" className="flex no-underline" aria-label="TasteGuru 홈">
-          <Logo className="text-lg" imgClassName="h-12" />
-        </NavLink>
-      </header>
+      {/* 모바일: 상단 바 (하위 화면에서는 뒤로 가기 + 화면 제목) */}
+      <MobileHeader />
+      <PullIndicator {...ptr} />
 
       <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28 md:px-8 md:pb-10">
         <Outlet />
       </main>
 
-      {/* 모바일: 하단 탭바 */}
+      {/* 모바일: 하단 탭바. 키보드가 올라와 있는 동안은 입력칸을 가리지 않게 숨긴다 */}
       <nav
         aria-label="주 메뉴"
-        className="fixed inset-x-0 bottom-0 z-10 grid border-t-2 border-line bg-surface-2/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
-        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+        className={cn(
+          'fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t-2 border-line bg-surface-2/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden',
+          typing && 'hidden',
+        )}
       >
-        {items.map((item) => (
+        {NAV.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
             end={item.end}
             className={({ isActive }) =>
               cn(
-                'flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[0.7rem] leading-tight font-medium break-keep text-ink no-underline',
+                'flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-xs leading-tight font-medium break-keep text-ink no-underline',
                 isActive && 'font-bold',
               )
             }

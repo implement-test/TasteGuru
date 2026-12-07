@@ -447,6 +447,21 @@ foods.delete('/foods/:id/rating', async (c) => {
   return c.body(null, 204)
 })
 
+// 내가 최근에 적은 구입처 (글로 적은 것만, 링크는 상품마다 달라서 뺀다). 구입 내역 입력 칸의 빠른 선택용
+foods.get('/purchase-places', async (c) => {
+  const db = getDb(c.env.DB)
+  const me = c.get('user')
+  const last = sql<number>`max(${foodPurchase.createdAt})`
+  const rows = await db
+    .select({ place: foodPurchase.place })
+    .from(foodPurchase)
+    .where(and(eq(foodPurchase.createdBy, me.id), sql`${foodPurchase.place} is not null`, sql`${foodPurchase.place} not like 'http%'`))
+    .groupBy(foodPurchase.place)
+    .orderBy(desc(last))
+    .limit(8)
+  return c.json(rows.map((r) => r.place as string))
+})
+
 // ── 구입 내역 (그룹원 누구나 추가, 고치기·지우기는 적은 사람·음식 등록자·관리자) ──
 foods.post('/foods/:id/purchases', async (c) => {
   const db = getDb(c.env.DB)

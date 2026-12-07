@@ -15,7 +15,7 @@ const buttonVariants = cva(
       },
       size: {
         md: 'text-base',
-        sm: 'min-h-9 rounded-lg px-3 text-sm',
+        sm: 'min-h-10 rounded-lg px-3 text-sm',
         lg: 'min-h-13 px-6 text-lg',
       },
     },

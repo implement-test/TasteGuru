@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Pencil, Trash2 } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { BackLink } from '@/client/components/BackLink'
 import { Link } from 'react-router'
 import { TAG_BG, TagChip } from '@/client/components/tag/TagChip'
 import { Button } from '@/client/components/ui/button'
@@ -158,9 +159,7 @@ export function TagsPage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/" className="inline-flex items-center gap-1 text-sm">
-        <ArrowLeft size={16} aria-hidden /> 목록
-      </Link>
+      <BackLink fallback="/" label="뒤로" />
       <div>
         <h1 className="mb-1 text-2xl">태그 관리</h1>
         <p className="text-muted">태그는 누구나 만들 수 있고, 이름·색 변경과 삭제는 만든 사람과 관리자가 할 수 있어요.</p>

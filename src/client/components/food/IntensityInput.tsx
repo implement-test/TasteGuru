@@ -19,12 +19,12 @@ export function IntensityInput({ attribute, value, onChange }: { attribute: Tast
           {attribute.guide}
         </p>
       )}
-      <div className="flex gap-1">
+      <div className="grid grid-cols-7 gap-1">
         {LEVELS.map((lv) => (
           <label
             key={String(lv)}
             className={cn(
-              'flex min-h-10 min-w-10 flex-1 cursor-pointer items-center justify-center rounded-lg border-2 border-line text-sm font-semibold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-focus',
+              'flex min-h-11 min-w-0 cursor-pointer items-center justify-center rounded-lg border-2 border-line text-sm font-semibold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-focus',
               value === lv ? (lv === null ? 'bg-surface-2' : 'bg-primary shadow-retro-sm') : 'bg-surface',
             )}
           >

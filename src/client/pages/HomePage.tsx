@@ -1,8 +1,8 @@
-import { Plus, Search } from 'lucide-react'
+import { LayoutGrid, List, Plus, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { EmptyState } from '@/client/components/EmptyState'
-import { FoodCard } from '@/client/components/food/FoodCard'
+import { FoodCard, FoodRow } from '@/client/components/food/FoodCard'
 import { Button } from '@/client/components/ui/button'
 import { Input } from '@/client/components/ui/input'
 import { TagToggle } from '@/client/components/tag/TagChip'
@@ -11,6 +11,18 @@ import { cn } from '@/client/lib/cn'
 import { FOOD_KIND_LABEL, isFoodKind, type FoodKind } from '@/shared/food'
 
 const KINDS: ('' | FoodKind)[] = ['', 'product', 'meal_kit', 'delivery']
+
+type View = 'grid' | 'list'
+const VIEW_KEY = 'tg-home-view'
+const readView = (): View => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'
+  } catch {
+    return 'grid'
+  }
+}
+
+const chip = 'min-h-10 shrink-0 rounded-full border-2 border-line px-3 text-sm font-medium whitespace-nowrap'
 
 export function HomePage() {
   const { data: me } = useMe()
@@ -59,10 +71,30 @@ export function HomePage() {
     return () => clearTimeout(t)
   }, [text])
   const filtered = !!(q || kind || tag || unrated)
+  const filterCount = [q, kind, tag, unrated].filter(Boolean).length
+  const clearAll = () => {
+    written.current = ''
+    setText('')
+    setParams((prev) => {
+      const next = new URLSearchParams()
+      const s = prev.get('sort')
+      if (s) next.set('sort', s)
+      return next
+    }, { replace: true })
+  }
+  const [view, setViewState] = useState<View>(readView)
+  const setView = (v: View) => {
+    setViewState(v)
+    try {
+      localStorage.setItem(VIEW_KEY, v)
+    } catch {
+      /* 저장 불가면 이번 방문에만 */
+    }
+  }
 
   return (
     <>
-      <div className="mb-5 flex items-start justify-between gap-3">
+      <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <h1 className="mb-1 text-2xl">안녕하세요, {me?.nickname}님!</h1>
           <p className="text-muted">우리 그룹이 먹어 본 음식이 여기에 모여요.</p>
@@ -74,20 +106,21 @@ export function HomePage() {
         </Button>
       </div>
 
-      <div className="mb-3 relative">
+      <div className="mb-2 relative">
         <Search size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden />
         <Input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="이름·브랜드·가게로 찾기" aria-label="음식 검색" className="pl-10" />
       </div>
 
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="종류" className="flex flex-wrap gap-1.5">
+      {/* 필터는 옆으로 미는 한 줄. 태그가 많아져도 목록이 밀려나지 않는다 */}
+      <div className="scroll-row -mx-4 mb-2 flex items-center gap-1.5 overflow-x-auto px-4 py-1">
+        <div role="group" aria-label="종류" className="flex gap-1.5">
           {KINDS.map((k) => (
             <button
               key={k || 'all'}
               type="button"
               aria-pressed={kind === k}
               onClick={() => update('kind', k)}
-              className={cn('min-h-9 rounded-full border-2 border-line px-3 text-sm font-medium', kind === k ? 'bg-primary shadow-retro-sm' : 'bg-surface')}
+              className={cn(chip, kind === k ? 'bg-primary shadow-retro-sm' : 'bg-surface')}
             >
               {k ? FOOD_KIND_LABEL[k] : '전체'}
             </button>
@@ -97,33 +130,54 @@ export function HomePage() {
           type="button"
           aria-pressed={unrated}
           onClick={() => update('unrated', unrated ? '' : '1')}
-          className={cn('min-h-9 rounded-full border-2 border-line px-3 text-sm font-medium', unrated ? 'bg-mint shadow-retro-sm' : 'bg-surface')}
+          className={cn(chip, unrated ? 'bg-mint shadow-retro-sm' : 'bg-surface')}
         >
           {unrated && <span aria-hidden>✓ </span>}안 먹어본 것만
         </button>
+      </div>
+
+      {tagOptions.length > 0 && (
+        <div role="group" aria-label="태그" className="scroll-row -mx-4 mb-2 flex items-center gap-1.5 overflow-x-auto px-4 py-1">
+          {tagOptions.map((t) => (
+            <TagToggle key={t.id} tag={t} pressed={tag === t.id} onClick={() => update('tag', tag === t.id ? '' : t.id)} />
+          ))}
+          <Link to="/tags" className="flex min-h-10 shrink-0 items-center px-2 text-sm whitespace-nowrap">
+            태그 관리
+          </Link>
+        </div>
+      )}
+
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {foods && !isError && (
+          <p className="text-sm text-muted" aria-live="polite">
+            {foods.length}개
+          </p>
+        )}
+        {filtered && (
+          <button type="button" onClick={clearAll} className="inline-flex min-h-10 items-center gap-1 rounded-full px-2 text-sm text-accent">
+            <X size={14} aria-hidden /> 필터 {filterCount}개 모두 지우기
+          </button>
+        )}
         <label className="ml-auto flex items-center gap-2 text-sm">
           <span className="sr-only">정렬</span>
           <select
             value={sort}
             onChange={(e) => update('sort', e.target.value === 'top' ? 'top' : '')}
-            className="min-h-9 rounded-lg border-2 border-line bg-surface px-2 text-ink"
+            className="min-h-10 rounded-full border-2 border-line bg-surface px-3 text-base text-ink"
           >
             <option value="recent">최근 등록순</option>
             <option value="top">평점 높은순</option>
           </select>
         </label>
-      </div>
-
-      {tagOptions.length > 0 && (
-        <div role="group" aria-label="태그" className="-mt-2 mb-5 flex flex-wrap items-center gap-1.5">
-          {tagOptions.map((t) => (
-            <TagToggle key={t.id} tag={t} pressed={tag === t.id} onClick={() => update('tag', tag === t.id ? '' : t.id)} />
-          ))}
-          <Link to="/tags" className="ml-1 text-sm">
-            태그 관리
-          </Link>
+        <div role="group" aria-label="보기 방식" className="flex rounded-full border-2 border-line bg-surface">
+          <button type="button" aria-pressed={view === 'grid'} onClick={() => setView('grid')} aria-label="카드로 보기" className={cn('flex size-10 items-center justify-center rounded-full', view === 'grid' && 'bg-primary')}>
+            <LayoutGrid size={18} aria-hidden />
+          </button>
+          <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')} aria-label="목록으로 보기" className={cn('flex size-10 items-center justify-center rounded-full', view === 'list' && 'bg-primary')}>
+            <List size={18} aria-hidden />
+          </button>
         </div>
-      )}
+      </div>
 
       {isError ? (
         <p className="text-danger">목록을 불러오지 못했어요.</p>
@@ -145,18 +199,13 @@ export function HomePage() {
           </EmptyState>
         )
       ) : (
-        <>
-          <p className="mb-3 text-sm text-muted" aria-live="polite">
-            {foods.length}개
-          </p>
-          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-            {foods.map((f) => (
-              <li key={f.id} className="flex">
-                <FoodCard food={f} />
-              </li>
-            ))}
-          </ul>
-        </>
+        <ul className={view === 'list' ? 'space-y-2' : 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4'}>
+          {foods.map((f) => (
+            <li key={f.id} className="flex">
+              {view === 'list' ? <FoodRow food={f} /> : <FoodCard food={f} />}
+            </li>
+          ))}
+        </ul>
       )}
     </>
   )
