@@ -114,6 +114,25 @@ describe('평가', () => {
   })
 })
 
+describe('반 별 점수', () => {
+  it('0.5 단위로 저장·평균, 그 밖의 소수와 0점은 거절', async () => {
+    const { id } = await createFood(member, { kind: 'product', name: '김치만두' })
+    const put = (cookie: string, json: unknown) => call(`/api/foods/${id}/rating`, { method: 'PUT', cookie, json })
+    expect((await put(member, { overall: 0 })).status).toBe(400)
+    expect((await put(member, { overall: 2.3 })).status).toBe(400)
+    expect((await put(member, { overall: 5.5 })).status).toBe(400)
+    expect((await put(member, { overall: 2.5 })).status).toBe(200)
+    expect((await put(other, { overall: 0.5 })).status).toBe(200)
+    expect((await call(`/api/foods/${id}/rating`, { method: 'PATCH', cookie: admin, json: { overall: 4.5 } })).status).toBe(200)
+
+    const { food } = await detail(member, id)
+    expect(food.myRating).toMatchObject({ overall: 2.5 })
+    expect(food.avgOverall).toBe(2.5) // (2.5 + 0.5 + 4.5) / 3
+    const list = (await (await call('/api/foods?q=' + encodeURIComponent('김치만두'), { cookie: member })).json()) as FoodSummary[]
+    expect(list[0]).toMatchObject({ avgOverall: 2.5, myOverall: 2.5 })
+  })
+})
+
 describe('목록', () => {
   it('검색·종류 필터·평점순 정렬, 내 점수 표시', async () => {
     const a = (await createFood(member, { kind: 'product', name: '새우만두', brand: '풀무원', externalImages: ['https://example.com/a1.jpg', 'https://example.com/a2.jpg'] })).id
