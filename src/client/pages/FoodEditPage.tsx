@@ -20,8 +20,6 @@ function EditForm({ food }: { food: FoodDetail }) {
     distributor: food.distributor ?? '',
     manufacturer: food.manufacturer ?? '',
     storeName: food.storeName ?? '',
-    price: food.price != null ? String(food.price) : '',
-    sourceUrl: food.sourceUrl ?? '',
   })
   const [error, setError] = useState<string | null>(null)
   const save = useMutation({

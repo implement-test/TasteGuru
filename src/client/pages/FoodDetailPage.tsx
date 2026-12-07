@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Camera, ExternalLink, Pencil, Star, Tags, Trash2 } from 'lucide-react'
+import { ArrowLeft, Camera, Pencil, Star, Tags, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { EmptyState } from '@/client/components/EmptyState'
@@ -14,7 +14,7 @@ import { Button } from '@/client/components/ui/button'
 import { Card, CardTitle } from '@/client/components/ui/card'
 import { api, HttpError, queryKeys, uploadImage, useFood } from '@/client/lib/api'
 import { cn } from '@/client/lib/cn'
-import { shortDate, won } from '@/client/lib/format'
+import { shortDate } from '@/client/lib/format'
 import { compressImage } from '@/client/lib/image'
 import { MAX_IMAGES, MEMO_MAX, type AttributeStat, type FoodDetail, type RatingView, type Tag, type TasteAttribute } from '@/shared/food'
 
@@ -389,12 +389,6 @@ export function FoodDetailPage() {
                 <dd>{food.manufacturer}</dd>
               </div>
             )}
-            {food.price != null && (
-              <div className="flex gap-2">
-                <dt className="text-muted">가격</dt>
-                <dd>{won(food.price)}</dd>
-              </div>
-            )}
             <div className="flex gap-2">
               <dt className="text-muted">등록</dt>
               <dd>
@@ -402,11 +396,6 @@ export function FoodDetailPage() {
               </dd>
             </div>
           </dl>
-          {food.sourceUrl && (
-            <a href={food.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1">
-              {food.kind === 'delivery' ? '가게 페이지 열기' : '구매 페이지 열기'} <ExternalLink size={14} aria-hidden />
-            </a>
-          )}
           {food.canEdit && (
             <div className="flex gap-2 pt-2">
               <Button size="sm" variant="secondary" asChild>
