@@ -111,13 +111,15 @@ function TagRow({ tag }: { tag: TagItem }) {
     )
   }
   return (
-    <li className="flex flex-wrap items-center gap-2 py-3">
-      <Link to={`/?tag=${tag.id}`} className="no-underline">
-        <TagChip tag={tag} className="text-sm" />
-      </Link>
-      <span className="text-sm text-muted">음식 {tag.foodCount}개</span>
+    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 py-3">
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+        <Link to={`/?tag=${tag.id}`} className="inline-flex max-w-full no-underline">
+          <TagChip tag={tag} className="text-sm" />
+        </Link>
+        <span className="text-sm whitespace-nowrap text-muted">음식 {tag.foodCount}개</span>
+      </span>
       {tag.canEdit && (
-        <span className="ml-auto flex gap-1">
+        <span className="ml-auto flex shrink-0 gap-1">
           <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`${tag.name} 태그 고치기`}>
             <Pencil size={16} aria-hidden /> 고치기
           </Button>
