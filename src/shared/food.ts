@@ -12,6 +12,11 @@ export const MAX_IMAGES = 5
 export const NAME_MAX = 80
 export const BRAND_MAX = 40
 export const MEMO_MAX = 500
+export const COMPANY_MAX = 60
+export const PLACE_MAX = 2000
+export const VOLUME_MAX = 40
+export const PURCHASE_NOTE_MAX = 200
+export const QUANTITY_MAX = 9999
 export const PRICE_MAX = 10_000_000
 export const UPLOAD_MAX_BYTES = 3 * 1024 * 1024
 export const UPLOAD_TYPES = ['image/webp', 'image/jpeg', 'image/png'] as const
@@ -98,10 +103,13 @@ export interface FoodDetail {
   kind: FoodKind
   name: string
   brand: string | null
+  distributor: string | null
+  manufacturer: string | null
   storeName: string | null
   price: number | null
   sourceUrl: string | null
   source: FoodSource
+  purchases: PurchaseView[]
   createdBy: { id: string; nickname: string } | null
   createdAt: number
   updatedAt: number
@@ -119,6 +127,8 @@ export interface FoodInput {
   kind: FoodKind
   name: string
   brand?: string | null
+  distributor?: string | null
+  manufacturer?: string | null
   storeName?: string | null
   price?: number | null
   sourceUrl?: string | null
@@ -127,6 +137,29 @@ export interface FoodInput {
   externalImages?: string[]
   /** 붙일 태그 id (등록할 때만) */
   tagIds?: string[]
+}
+
+/** 구입 내역 한 건 */
+export interface PurchaseView {
+  id: string
+  /** YYYY-MM-DD */
+  purchasedOn: string
+  place: string | null
+  volume: string | null
+  quantity: number | null
+  price: number | null
+  note: string | null
+  createdBy: { id: string; nickname: string } | null
+  canEdit: boolean
+}
+
+export interface PurchaseInput {
+  purchasedOn: string
+  place: string | null
+  volume: string | null
+  quantity: number | null
+  price: number | null
+  note: string | null
 }
 
 export interface RatingInput {
@@ -183,13 +216,15 @@ export function validateFoodInput(raw: unknown, partial = false): Validated<Part
     if (!name) return { ok: false, message: `이름은 1~${NAME_MAX}자로 입력해 주세요.` }
     out.name = name
   }
-  for (const [key, max] of [
-    ['brand', BRAND_MAX],
-    ['storeName', BRAND_MAX],
+  for (const [key, max, label] of [
+    ['brand', BRAND_MAX, '브랜드는'],
+    ['storeName', BRAND_MAX, '가게 이름은'],
+    ['distributor', COMPANY_MAX, '유통사는'],
+    ['manufacturer', COMPANY_MAX, '제조사는'],
   ] as const) {
     if (r[key] === undefined) continue
     const v = str(r[key], max)
-    if (v === undefined) return { ok: false, message: `${key === 'brand' ? '브랜드' : '가게 이름'}은 ${max}자까지 입력할 수 있어요.` }
+    if (v === undefined) return { ok: false, message: `${label} ${max}자까지 입력할 수 있어요.` }
     out[key] = v
   }
   if (r.price !== undefined) {
@@ -220,6 +255,44 @@ export function validateFoodInput(raw: unknown, partial = false): Validated<Part
   const kind = out.kind
   if (!partial && kind === 'delivery' && !out.storeName) return { ok: false, message: '배달 메뉴는 가게 이름을 입력해 주세요.' }
   return { ok: true, value: out }
+}
+
+/** 실제로 있는 날짜인지 (YYYY-MM-DD) */
+export function isIsoDate(v: unknown): v is string {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+  const d = new Date(`${v}T00:00:00Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v
+}
+
+/** 구입처가 주소(URL)면 그 주소, 아니면 null (화면에서 링크로 보여 줄지 판단) */
+export const placeLink = (place: string | null): string | null => (place && /^https?:\/\//i.test(place) && isHttpUrl(place) ? place : null)
+
+/** 구입 내역 입력 검증 */
+export function validatePurchaseInput(raw: unknown): Validated<PurchaseInput> {
+  if (!raw || typeof raw !== 'object') return { ok: false, message: '입력 형식이 올바르지 않아요.' }
+  const r = raw as Record<string, unknown>
+  if (!isIsoDate(r.purchasedOn)) return { ok: false, message: '구입일을 골라 주세요.' }
+  const place = typeof r.place === 'string' ? r.place.trim() || null : r.place == null ? null : undefined
+  if (place === undefined || (place && place.length > PLACE_MAX)) return { ok: false, message: '구입처가 너무 길어요.' }
+  const volume = str(r.volume ?? null, VOLUME_MAX)
+  if (volume === undefined) return { ok: false, message: `용량은 ${VOLUME_MAX}자까지 입력할 수 있어요.` }
+  const note = str(r.note ?? null, PURCHASE_NOTE_MAX)
+  if (note === undefined) return { ok: false, message: `비고는 ${PURCHASE_NOTE_MAX}자까지 쓸 수 있어요.` }
+  let quantity: number | null = null
+  if (r.quantity != null && r.quantity !== '') {
+    if (typeof r.quantity !== 'number' || !Number.isInteger(r.quantity) || r.quantity < 1 || r.quantity > QUANTITY_MAX) {
+      return { ok: false, message: `갯수는 1~${QUANTITY_MAX} 사이 숫자로 입력해 주세요.` }
+    }
+    quantity = r.quantity
+  }
+  let price: number | null = null
+  if (r.price != null && r.price !== '') {
+    if (typeof r.price !== 'number' || !Number.isInteger(r.price) || r.price < 0 || r.price > PRICE_MAX) {
+      return { ok: false, message: '가격은 0~1,000만 원 사이 숫자로 입력해 주세요.' }
+    }
+    price = r.price
+  }
+  return { ok: true, value: { purchasedOn: r.purchasedOn, place, volume, quantity, price, note } }
 }
 
 /** 평가 일부 수정 (묶음 비교 표의 칸 단위 수정). scores의 null은 그 항목 점수 지우기 */

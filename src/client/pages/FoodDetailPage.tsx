@@ -6,6 +6,7 @@ import { EmptyState } from '@/client/components/EmptyState'
 import { FoodImg } from '@/client/components/food/FoodImage'
 import { IntensityInput } from '@/client/components/food/IntensityInput'
 import { KindBadge } from '@/client/components/food/KindBadge'
+import { PurchaseSection } from '@/client/components/food/PurchaseSection'
 import { StarInput, Stars } from '@/client/components/food/Stars'
 import { TagChip } from '@/client/components/tag/TagChip'
 import { TagPicker } from '@/client/components/tag/TagPicker'
@@ -376,6 +377,18 @@ export function FoodDetailPage() {
           {(food.brand || food.storeName) && <p className="text-lg text-muted">{food.brand ?? food.storeName}</p>}
           <TagSection food={food} />
           <dl className="space-y-1 text-sm">
+            {food.distributor && (
+              <div className="flex gap-2">
+                <dt className="text-muted">유통사</dt>
+                <dd>{food.distributor}</dd>
+              </div>
+            )}
+            {food.manufacturer && (
+              <div className="flex gap-2">
+                <dt className="text-muted">제조사</dt>
+                <dd>{food.manufacturer}</dd>
+              </div>
+            )}
             {food.price != null && (
               <div className="flex gap-2">
                 <dt className="text-muted">가격</dt>
@@ -459,6 +472,8 @@ export function FoodDetailPage() {
           <p className="text-muted">아직 다른 사람의 평가가 없어요.</p>
         )}
       </Card>
+
+      <PurchaseSection food={food} />
     </article>
   )
 }

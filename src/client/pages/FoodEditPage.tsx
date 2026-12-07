@@ -17,6 +17,8 @@ function EditForm({ food }: { food: FoodDetail }) {
   const [fields, setFields] = useState<FoodFieldValues>({
     name: food.name,
     brand: food.brand ?? '',
+    distributor: food.distributor ?? '',
+    manufacturer: food.manufacturer ?? '',
     storeName: food.storeName ?? '',
     price: food.price != null ? String(food.price) : '',
     sourceUrl: food.sourceUrl ?? '',

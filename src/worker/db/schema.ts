@@ -93,6 +93,10 @@ export const food = sqliteTable(
     kind: text('kind', { enum: FOOD_KINDS }).notNull(),
     name: text('name').notNull(),
     brand: text('brand'),
+    /** 유통사 (판매원) */
+    distributor: text('distributor'),
+    /** 제조사 (제조원) */
+    manufacturer: text('manufacturer'),
     storeName: text('store_name'),
     price: integer('price'),
     sourceUrl: text('source_url'),
@@ -119,6 +123,30 @@ export const foodImage = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index('food_image_food_id_idx').on(t.foodId, t.position)],
+)
+
+/** 구입 내역. 음식(제품) 하나에 여러 건. 그룹원 누구나 추가, 고치기·지우기는 적은 사람·음식 등록자·관리자 */
+export const foodPurchase = sqliteTable(
+  'food_purchase',
+  {
+    id: text('id').primaryKey(),
+    foodId: text('food_id')
+      .notNull()
+      .references(() => food.id, { onDelete: 'cascade' }),
+    /** 구입일 YYYY-MM-DD */
+    purchasedOn: text('purchased_on').notNull(),
+    /** 구입처: 주소(URL) 또는 '쿠팡' 같은 글 */
+    place: text('place'),
+    /** 용량 (예: 1.05kg, 500ml×2) */
+    volume: text('volume'),
+    quantity: integer('quantity'),
+    price: integer('price'),
+    note: text('note'),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('food_purchase_food_id_idx').on(t.foodId, t.purchasedOn)],
 )
 
 export const tasteAttribute = sqliteTable('taste_attribute', {

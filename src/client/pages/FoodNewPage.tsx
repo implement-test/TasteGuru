@@ -110,7 +110,7 @@ export function FoodNewPage() {
     mutationFn: (url: string) => api<ImportedProduct>('/api/import/url', { method: 'POST', body: JSON.stringify({ url }) }),
     onSuccess: (p) => {
       setImported(p)
-      setFields({ name: p.name ?? '', brand: p.brand ?? '', storeName: '', price: p.price ? String(p.price) : '', sourceUrl: p.url })
+      setFields({ ...emptyFields, name: p.name ?? '', brand: p.brand ?? '', storeName: '', price: p.price ? String(p.price) : '', sourceUrl: p.url })
       setPhotos((prev) => (p.image && !prev.some((x) => x.src === p.image) ? [{ key: p.image, src: p.image }, ...prev].slice(0, MAX_IMAGES) : prev))
     },
   })
