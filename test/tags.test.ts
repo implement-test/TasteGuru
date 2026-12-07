@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { FoodDetail, FoodSummary, MyRatingItem, Tag, TagItem } from '../src/shared/food'
+import { contrastRatio, readableInk, TAG_INK_DARK, TAG_INK_LIGHT, type FoodDetail, type FoodSummary, type MyRatingItem, type Tag, type TagItem } from '../src/shared/food'
 import { adminSession, call, memberSession } from './helpers'
 
 let admin: string
@@ -43,6 +43,31 @@ describe('태그', () => {
     expect((await createTag(member, { name: '' })).status).toBe(400)
     expect((await createTag(member, { name: 'ㄱ'.repeat(21) })).status).toBe(400)
     expect((await createTag(member, { name: '색', color: 'red' })).status).toBe(400)
+  })
+
+  it('색은 팔레트 이름 외에 직접 고른 HEX 색도 받고, 소문자 #rrggbb로 저장한다', async () => {
+    const made = await json<TagItem>(await createTag(member, { name: '커스텀색', color: '#1A2B3C' }))
+    expect(made.color).toBe('#1a2b3c')
+    const short = await call(`/api/tags/${made.id}`, { method: 'PATCH', cookie: member, json: { color: 'f80' } })
+    expect((await json<Tag>(short)).color).toBe('#ff8800')
+    expect((await listTags(member)).find((t) => t.id === made.id)?.color).toBe('#ff8800')
+    for (const bad of ['#12345', '#gggggg', 'rgb(0,0,0)', 12]) {
+      expect((await call(`/api/tags/${made.id}`, { method: 'PATCH', cookie: member, json: { color: bad } })).status).toBe(400)
+    }
+  })
+
+  it('배경색에 따라 읽기 쉬운 글자색을 고른다', () => {
+    expect(readableInk('#000000')).toBe(TAG_INK_LIGHT)
+    expect(readableInk('#1a2b3c')).toBe(TAG_INK_LIGHT)
+    expect(readableInk('#ffffff')).toBe(TAG_INK_DARK)
+    expect(readableInk('#ffefa8')).toBe(TAG_INK_DARK)
+    // 두 글자색 중 대비가 더 큰 쪽을 고르고, 어떤 배경이든 3.5:1 아래로 떨어지지 않는다
+    for (const bg of ['#ff0000', '#00ff00', '#0000ff', '#808080', '#ff8a65', '#6b4eff']) {
+      const ink = readableInk(bg)
+      const other = ink === TAG_INK_DARK ? TAG_INK_LIGHT : TAG_INK_DARK
+      expect(contrastRatio(bg, ink)).toBeGreaterThanOrEqual(contrastRatio(bg, other))
+      expect(contrastRatio(bg, ink)).toBeGreaterThanOrEqual(3.5)
+    }
   })
 
   it('이름·색 변경과 삭제는 만든 사람·관리자만, 이름 중복은 409', async () => {

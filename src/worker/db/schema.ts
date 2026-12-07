@@ -195,7 +195,8 @@ export const ratingScore = sqliteTable(
 )
 
 // ── 태그 ──
-export const TAG_COLORS = ['mint', 'peach', 'lavender', 'butter', 'pink', 'plain'] as const
+// 색: 팔레트 이름 또는 직접 고른 색 '#rrggbb' (SQL은 그대로 text라 마이그레이션 없음)
+type TagColor = 'mint' | 'peach' | 'lavender' | 'butter' | 'pink' | 'plain' | `#${string}`
 
 /** 태그. 만들기는 누구나, 이름·색 변경과 삭제는 만든 사람·관리자 (기본 태그는 관리자) */
 export const tag = sqliteTable(
@@ -203,7 +204,7 @@ export const tag = sqliteTable(
   {
     id: text('id').primaryKey(),
     name: text('name').notNull(),
-    color: text('color', { enum: TAG_COLORS }).notNull().default('plain'),
+    color: text('color').$type<TagColor>().notNull().default('plain'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
   },
