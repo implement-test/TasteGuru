@@ -58,9 +58,9 @@ export function AppShell() {
       </aside>
 
       {/* 모바일: 상단 바 */}
-      <header className="sticky top-0 z-10 flex items-center justify-between border-b-2 border-line bg-surface-2/95 px-4 py-3 backdrop-blur md:hidden">
-        <NavLink to="/" className="no-underline" aria-label="TasteGuru 홈">
-          <Logo className="text-lg" />
+      <header className="sticky top-0 z-10 flex items-center justify-between border-b-2 border-line bg-surface-2/95 px-4 py-1 backdrop-blur md:hidden">
+        <NavLink to="/" className="flex no-underline" aria-label="TasteGuru 홈">
+          <Logo className="text-lg" imgClassName="h-12" />
         </NavLink>
       </header>
 
