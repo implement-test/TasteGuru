@@ -6,7 +6,7 @@ import { FoodCard, FoodRow } from '@/client/components/food/FoodCard'
 import { Button } from '@/client/components/ui/button'
 import { Input } from '@/client/components/ui/input'
 import { TagToggle } from '@/client/components/tag/TagChip'
-import { useFoods, useMe, useTags } from '@/client/lib/api'
+import { useFoods, useTags } from '@/client/lib/api'
 import { cn } from '@/client/lib/cn'
 import { FOOD_KIND_LABEL, isFoodKind, type FoodKind } from '@/shared/food'
 
@@ -25,7 +25,6 @@ const readView = (): View => {
 const chip = 'min-h-10 shrink-0 rounded-full border-2 border-line px-3 text-sm font-medium whitespace-nowrap'
 
 export function HomePage() {
-  const { data: me } = useMe()
   // 검색 조건은 주소에 남겨 뒤로 가기·새로고침에도 유지
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
@@ -94,12 +93,10 @@ export function HomePage() {
 
   return (
     <>
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div>
-          <h1 className="mb-1 text-2xl">안녕하세요, {me?.nickname}님!</h1>
-          <p className="text-muted">우리 그룹이 먹어 본 음식이 여기에 모여요.</p>
-        </div>
-        <Button asChild className="hidden md:inline-flex">
+      {/* 화면 제목은 화면 읽기 프로그램용으로만 둔다 */}
+      <h1 className="sr-only">음식 목록</h1>
+      <div className="mb-4 hidden justify-end md:flex">
+        <Button asChild>
           <Link to="/foods/new">
             <Plus size={18} aria-hidden /> 음식 추가
           </Link>
