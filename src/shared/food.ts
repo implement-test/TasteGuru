@@ -291,14 +291,17 @@ export function validatePurchaseInput(raw: unknown): Validated<PurchaseInput> {
   return { ok: true, value: { purchasedOn: r.purchasedOn, place, volume, quantity, price, note } }
 }
 
+/** 종합 점수: 0.5 단위로 0.5~5 */
+export const isOverall = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v * 2) && v >= 0.5 && v <= 5
+
 /** 평가 일부 수정 (묶음 비교 표의 칸 단위 수정). scores의 null은 그 항목 점수 지우기 */
 export function validateRatingPatch(raw: unknown, attributeIds: string[]): Validated<{ overall?: number; scores: Record<string, number | null> }> {
   if (!raw || typeof raw !== 'object') return { ok: false, message: '입력 형식이 올바르지 않아요.' }
   const r = raw as Record<string, unknown>
   const out: { overall?: number; scores: Record<string, number | null> } = { scores: {} }
   if (r.overall !== undefined) {
-    if (typeof r.overall !== 'number' || !Number.isInteger(r.overall) || r.overall < 1 || r.overall > 5) {
-      return { ok: false, message: '종합 점수는 별 1~5개로 골라 주세요.' }
+    if (!isOverall(r.overall)) {
+      return { ok: false, message: '종합 점수는 별 0.5~5개로 골라 주세요.' }
     }
     out.overall = r.overall
   }
@@ -346,8 +349,8 @@ export function validateRatingInput(raw: unknown, attributeIds: string[]): Valid
   if (!raw || typeof raw !== 'object') return { ok: false, message: '입력 형식이 올바르지 않아요.' }
   const r = raw as Record<string, unknown>
   const overall = r.overall
-  if (typeof overall !== 'number' || !Number.isInteger(overall) || overall < 1 || overall > 5) {
-    return { ok: false, message: '종합 점수(별 1~5개)를 골라 주세요.' }
+  if (!isOverall(overall)) {
+    return { ok: false, message: '종합 점수(별 0.5~5개)를 골라 주세요.' }
   }
   const scores: Record<string, number | null> = {}
   if (r.scores !== undefined) {

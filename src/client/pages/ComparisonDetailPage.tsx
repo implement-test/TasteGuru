@@ -216,9 +216,10 @@ function CompareTable({ data, mode }: { data: Data; mode: Mode }) {
                       className="min-h-10 w-full rounded-lg border-2 border-line bg-surface px-1 text-ink"
                     >
                       {!f.myRating && <option value="">고르기</option>}
-                      {[5, 4, 3, 2, 1].map((n) => (
+                      {[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map((n) => (
                         <option key={n} value={n}>
-                          {'★'.repeat(n)} {n}
+                          {'★'.repeat(Math.floor(n))}
+                          {n % 1 ? '½' : ''} {n}
                         </option>
                       ))}
                     </select>

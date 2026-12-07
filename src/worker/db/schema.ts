@@ -168,6 +168,7 @@ export const rating = sqliteTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
+    /** 0.5 단위(0.5~5). 열 선언은 INTEGER지만 SQLite 형 친화성 덕분에 2.5 같은 값은 REAL로 그대로 저장된다 */
     overall: integer('overall').notNull(),
     memo: text('memo'),
     createdAt: createdAt(),
