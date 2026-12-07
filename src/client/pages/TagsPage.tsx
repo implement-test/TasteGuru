@@ -9,28 +9,101 @@ import { Card, CardTitle } from '@/client/components/ui/card'
 import { Input } from '@/client/components/ui/input'
 import { api, HttpError, queryKeys, useTags } from '@/client/lib/api'
 import { cn } from '@/client/lib/cn'
-import { TAG_COLOR_LABEL, TAG_COLORS, TAG_NAME_MAX, type TagColor, type TagItem } from '@/shared/food'
+import { isHexColor, normalizeHexColor, readableInk, TAG_COLOR_LABEL, TAG_COLORS, TAG_NAME_MAX, type TagColor, type TagItem } from '@/shared/food'
+
+const swatch =
+  'relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-line has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus'
+const selectedRing = 'ring-2 ring-line ring-offset-2 ring-offset-surface'
+const RAINBOW = 'conic-gradient(#ff6b6b, #ffd93d, #6bcb77, #4d96ff, #b06bff, #ff6b6b)'
 
 function ColorPicker({ value, onChange, name }: { value: TagColor; onChange: (c: TagColor) => void; name: string }) {
+  const { data: tags } = useTags()
+  const custom = isHexColor(value) ? value : null
+  // 다른 태그에서 직접 고른 색을 다시 쓸 수 있게 (지금 고른 색이 맨 앞)
+  const customSwatches = [...new Set([...(custom ? [custom] : []), ...(tags ?? []).map((t) => t.color).filter(isHexColor)])].slice(0, 8)
+  const [hexDraft, setHexDraft] = useState(custom ?? '')
+  const [hexError, setHexError] = useState(false)
+  const pickCustom = (hex: `#${string}`) => {
+    onChange(hex)
+    setHexDraft(hex)
+    setHexError(false)
+  }
+  const onHexInput = (v: string) => {
+    setHexDraft(v)
+    const hex = normalizeHexColor(v)
+    setHexError(v.trim() !== '' && !hex)
+    if (hex) onChange(hex)
+  }
   return (
-    <fieldset>
+    <fieldset className="space-y-3">
       <legend className="mb-1 text-sm font-semibold">색</legend>
       <div className="flex flex-wrap gap-2">
         {TAG_COLORS.map((c) => (
-          <label
-            key={c}
-            className={cn(
-              'relative flex size-9 cursor-pointer items-center justify-center rounded-full border-2 border-line has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus',
-              TAG_BG[c],
-              value === c && 'ring-2 ring-line ring-offset-2 ring-offset-surface',
-            )}
-          >
-            <input type="radio" name={name} value={c} checked={value === c} onChange={() => onChange(c)} className="sr-only" />
+          <label key={c} className={cn(swatch, TAG_BG[c], 'text-ink', value === c && selectedRing)}>
+            <input
+              type="radio"
+              name={name}
+              value={c}
+              checked={value === c}
+              onChange={() => {
+                onChange(c)
+                setHexDraft('')
+                setHexError(false)
+              }}
+              className="sr-only"
+            />
             {value === c && <span aria-hidden>✓</span>}
             <span className="sr-only">{TAG_COLOR_LABEL[c]}</span>
           </label>
         ))}
+        {customSwatches.map((c) => (
+          <label key={c} className={cn(swatch, value === c && selectedRing)} style={{ backgroundColor: c, color: readableInk(c) }}>
+            <input type="radio" name={name} value={c} checked={value === c} onChange={() => pickCustom(c)} className="sr-only" />
+            {value === c && <span aria-hidden>✓</span>}
+            <span className="sr-only">직접 고른 색 {c}</span>
+          </label>
+        ))}
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className={cn(swatch, 'overflow-hidden')} style={{ background: RAINBOW }}>
+          {/* 휴대폰에서는 누르면 기본 색 고르기 화면이 열린다 */}
+          <input
+            type="color"
+            value={custom ?? '#ff8a65'}
+            onChange={(e) => pickCustom(e.target.value.toLowerCase() as `#${string}`)}
+            className="absolute inset-0 size-full cursor-pointer opacity-0"
+            aria-label="색 직접 고르기"
+          />
+          <span aria-hidden className="flex size-6 items-center justify-center rounded-full border-2 border-line bg-surface text-sm font-bold text-ink">
+            +
+          </span>
+        </label>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <label htmlFor={`${name}-hex`} className="text-sm text-muted">
+            직접 고르기 또는 색 코드 입력
+          </label>
+          <Input
+            id={`${name}-hex`}
+            value={hexDraft}
+            onChange={(e) => onHexInput(e.target.value)}
+            placeholder="#ff8a65"
+            maxLength={7}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="done"
+            aria-invalid={hexError || undefined}
+            aria-describedby={hexError ? `${name}-hex-error` : undefined}
+            className="max-w-40 font-mono"
+          />
+        </div>
+      </div>
+      {hexError && (
+        <p id={`${name}-hex-error`} className="text-sm text-danger">
+          #RRGGBB 형식으로 입력해 주세요. 예: #ff8a65
+        </p>
+      )}
+      <p className="text-xs text-muted">어두운 색을 고르면 글자가 자동으로 흰색으로 바뀌어요.</p>
     </fieldset>
   )
 }

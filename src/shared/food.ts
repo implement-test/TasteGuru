@@ -24,8 +24,10 @@ export const UPLOAD_TYPES = ['image/webp', 'image/jpeg', 'image/png'] as const
 export const TAG_NAME_MAX = 20
 export const MAX_TAGS_PER_FOOD = 10
 export const TAG_COLORS = ['mint', 'peach', 'lavender', 'butter', 'pink', 'plain'] as const
-export type TagColor = (typeof TAG_COLORS)[number]
-export const TAG_COLOR_LABEL: Record<TagColor, string> = {
+export type TagPaletteColor = (typeof TAG_COLORS)[number]
+/** 팔레트 이름 또는 직접 고른 색('#rrggbb', 소문자) */
+export type TagColor = TagPaletteColor | `#${string}`
+export const TAG_COLOR_LABEL: Record<TagPaletteColor, string> = {
   mint: '민트',
   peach: '복숭아',
   lavender: '라벤더',
@@ -325,7 +327,38 @@ export function validateTagIds(v: unknown): string[] | null {
   return ids.length <= MAX_TAGS_PER_FOOD ? ids : null
 }
 
-export const isTagColor = (v: unknown): v is TagColor => (TAG_COLORS as readonly unknown[]).includes(v)
+export const isTagPaletteColor = (v: unknown): v is TagPaletteColor => (TAG_COLORS as readonly unknown[]).includes(v)
+export const isHexColor = (v: unknown): v is `#${string}` => typeof v === 'string' && /^#[0-9a-f]{6}$/.test(v)
+export const isTagColor = (v: unknown): v is TagColor => isTagPaletteColor(v) || isHexColor(v)
+
+/** '#ABC', 'abc', '#AABBCC' 등을 '#aabbcc'로. 알 수 없으면 null */
+export function normalizeHexColor(v: unknown): `#${string}` | null {
+  if (typeof v !== 'string') return null
+  let h = v.trim().toLowerCase().replace(/^#/, '')
+  if (/^[0-9a-f]{3}$/.test(h)) h = [...h].map((c) => c + c).join('')
+  return /^[0-9a-f]{6}$/.test(h) ? `#${h}` : null
+}
+
+/** 태그 색 입력 정규화 (팔레트 이름 또는 HEX). 알 수 없으면 null */
+export const normalizeTagColor = (v: unknown): TagColor | null => (isTagPaletteColor(v) ? v : normalizeHexColor(v))
+
+const channel = (c: number) => {
+  const s = c / 255
+  return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+}
+/** WCAG 상대 휘도 */
+export function relativeLuminance(hex: string): number {
+  const n = parseInt(hex.slice(1), 16)
+  return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255)
+}
+export const contrastRatio = (a: string, b: string) => {
+  const [l1, l2] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x)
+  return (l1 + 0.05) / (l2 + 0.05)
+}
+export const TAG_INK_DARK = '#2a2633'
+export const TAG_INK_LIGHT = '#ffffff'
+/** 배경색 위에서 더 잘 읽히는 글자색 (진한 글자 / 흰 글자) */
+export const readableInk = (bg: string) => (contrastRatio(bg, TAG_INK_DARK) >= contrastRatio(bg, TAG_INK_LIGHT) ? TAG_INK_DARK : TAG_INK_LIGHT)
 
 /** 태그 입력 검증. partial이면 수정용 */
 export function validateTagInput(raw: unknown, partial = false): Validated<{ name?: string; color?: TagColor }> {
@@ -339,8 +372,9 @@ export function validateTagInput(raw: unknown, partial = false): Validated<{ nam
     if (!out.name) return { ok: false, message: `태그 이름은 1~${TAG_NAME_MAX}자로 입력해 주세요.` }
   }
   if (r.color !== undefined) {
-    if (!isTagColor(r.color)) return { ok: false, message: '태그 색이 올바르지 않아요.' }
-    out.color = r.color
+    const color = normalizeTagColor(r.color)
+    if (!color) return { ok: false, message: '태그 색이 올바르지 않아요.' }
+    out.color = color
   }
   return { ok: true, value: out }
 }
