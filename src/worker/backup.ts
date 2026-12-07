@@ -12,7 +12,7 @@ export const BACKUP_VERSION = 1
  * 사진 파일은 R2에 그대로 있으므로 위치(키·주소)만 담는다.
  */
 export async function buildBackup(db: Db, appVersion: string) {
-  const [users, foods, foodImages, tags, foodTags, attributes, ratings, ratingScores, comparisons, comparisonItems] = await Promise.all([
+  const [users, foods, foodImages, tags, foodTags, attributes, ratings, ratingScores, comparisons, comparisonItems, foodPurchases] = await Promise.all([
     db
       .select({ id: schema.user.id, email: schema.user.email, name: schema.user.name, nickname: schema.user.nickname, role: schema.user.role, createdAt: schema.user.createdAt })
       .from(schema.user),
@@ -25,6 +25,7 @@ export async function buildBackup(db: Db, appVersion: string) {
     db.select().from(schema.ratingScore),
     db.select().from(schema.comparison),
     db.select().from(schema.comparisonItem),
+    db.select().from(schema.foodPurchase),
   ])
   return {
     app: 'TasteGuru',
@@ -32,7 +33,7 @@ export async function buildBackup(db: Db, appVersion: string) {
     appVersion,
     exportedAt: new Date().toISOString(),
     counts: { users: users.length, foods: foods.length, ratings: ratings.length, tags: tags.length, comparisons: comparisons.length },
-    data: { users, foods, foodImages, tags, foodTags, attributes, ratings, ratingScores, comparisons, comparisonItems },
+    data: { users, foods, foodImages, tags, foodTags, attributes, ratings, ratingScores, comparisons, comparisonItems, foodPurchases },
   }
 }
 

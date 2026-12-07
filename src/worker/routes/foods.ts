@@ -8,6 +8,7 @@ import {
   UPLOAD_TYPES,
   isFoodKind,
   validateFoodInput,
+  validatePurchaseInput,
   validateRatingInput,
   validateRatingPatch,
   validateTagIds,
@@ -16,6 +17,7 @@ import {
   type FoodImage,
   type FoodSummary,
   type MyRatingItem,
+  type PurchaseView,
   type RatingView,
   type Tag,
   type TasteAttribute,
@@ -23,7 +25,7 @@ import {
 import { displayName, fail, isAdmin, type AppEnv, type SessionUser } from '../app'
 import { getDb, schema, type Db } from '../db'
 
-const { food, foodImage, foodTag, rating, ratingScore, tag, tasteAttribute, user } = schema
+const { food, foodImage, foodPurchase, foodTag, rating, ratingScore, tag, tasteAttribute, user } = schema
 
 export const imageSrc = (img: { storage: 'external' | 'r2'; location: string }) =>
   img.storage === 'r2' ? `/api/images/${img.location}` : img.location
@@ -43,6 +45,7 @@ async function loadFood(db: Db, id: string) {
 }
 
 const canEdit = (u: SessionUser, f: { createdBy: string | null }) => isAdmin(u) || f.createdBy === u.id
+const canEditPurchase = (u: SessionUser, f: { createdBy: string | null }, p: { createdBy: string | null }) => canEdit(u, f) || p.createdBy === u.id
 
 async function imageCount(db: Db, foodId: string) {
   const [row] = await db.select({ n: sql<number>`count(*)` }).from(foodImage).where(eq(foodImage.foodId, foodId))
@@ -152,7 +155,15 @@ foods.get('/foods', async (c) => {
   const filters: SQL[] = []
   if (q) {
     const pattern = `%${q.replace(/[%_]/g, (m) => '\\' + m)}%`
-    filters.push(or(sql`${food.name} like ${pattern} escape '\\'`, sql`${food.brand} like ${pattern} escape '\\'`, sql`${food.storeName} like ${pattern} escape '\\'`)!)
+    filters.push(
+      or(
+        sql`${food.name} like ${pattern} escape '\\'`,
+        sql`${food.brand} like ${pattern} escape '\\'`,
+        sql`${food.storeName} like ${pattern} escape '\\'`,
+        sql`${food.distributor} like ${pattern} escape '\\'`,
+        sql`${food.manufacturer} like ${pattern} escape '\\'`,
+      )!,
+    )
   }
   if (isFoodKind(kind)) filters.push(eq(food.kind, kind))
   if (tagId) filters.push(sql`exists (select 1 from food_tag ft where ft.food_id = "food"."id" and ft.tag_id = ${tagId})`)
@@ -221,6 +232,8 @@ foods.post('/foods', async (c) => {
       kind: v.kind!,
       name: v.name!,
       brand: v.kind === 'delivery' ? null : (v.brand ?? null),
+      distributor: v.kind === 'delivery' ? null : (v.distributor ?? null),
+      manufacturer: v.kind === 'delivery' ? null : (v.manufacturer ?? null),
       storeName: v.storeName ?? null,
       price: v.price ?? null,
       sourceUrl: v.sourceUrl ?? null,
@@ -243,7 +256,7 @@ foods.get('/foods/:id', async (c) => {
   const f = await loadFood(db, c.req.param('id'))
   if (!f) return fail(c, 404, 'food_not_found', '음식을 찾을 수 없어요.')
 
-  const [images, attrs, ratingRows, scoreRows, creator, tagMap] = await Promise.all([
+  const [images, attrs, ratingRows, scoreRows, creator, tagMap, purchaseRows] = await Promise.all([
     db.select().from(foodImage).where(eq(foodImage.foodId, f.id)).orderBy(asc(foodImage.position)),
     activeAttributes(db),
     db
@@ -255,7 +268,24 @@ foods.get('/foods/:id', async (c) => {
     db.select().from(ratingScore).where(eq(ratingScore.foodId, f.id)),
     f.createdBy ? db.query.user.findFirst({ where: eq(user.id, f.createdBy), columns: { id: true, nickname: true, name: true } }) : null,
     tagsByFood(db, [f.id]),
+    db
+      .select({ p: foodPurchase, nickname: user.nickname, name: user.name })
+      .from(foodPurchase)
+      .leftJoin(user, eq(foodPurchase.createdBy, user.id))
+      .where(eq(foodPurchase.foodId, f.id))
+      .orderBy(desc(foodPurchase.purchasedOn), desc(foodPurchase.createdAt)),
   ])
+  const purchases: PurchaseView[] = purchaseRows.map(({ p, nickname, name }) => ({
+    id: p.id,
+    purchasedOn: p.purchasedOn,
+    place: p.place,
+    volume: p.volume,
+    quantity: p.quantity,
+    price: p.price,
+    note: p.note,
+    createdBy: p.createdBy && name != null ? { id: p.createdBy, nickname: nickname || name } : null,
+    canEdit: canEditPurchase(me, f, p),
+  }))
 
   const scoresByUser = new Map<string, Record<string, number>>()
   for (const s of scoreRows) {
@@ -285,10 +315,13 @@ foods.get('/foods/:id', async (c) => {
     kind: f.kind,
     name: f.name,
     brand: f.brand,
+    distributor: f.distributor,
+    manufacturer: f.manufacturer,
     storeName: f.storeName,
     price: f.price,
     sourceUrl: f.sourceUrl,
     source: f.source,
+    purchases,
     createdBy: creator ? { id: creator.id, nickname: displayName(creator) } : null,
     createdAt: f.createdAt.getTime(),
     updatedAt: f.updatedAt.getTime(),
@@ -318,7 +351,7 @@ foods.patch('/foods/:id', async (c) => {
   if (kind === 'delivery' && !storeName) return fail(c, 400, 'invalid_food', '배달 메뉴는 가게 이름을 입력해 주세요.')
   await db
     .update(food)
-    .set({ ...v, ...(kind === 'delivery' ? { brand: null } : {}), updatedAt: new Date() })
+    .set({ ...v, ...(kind === 'delivery' ? { brand: null, distributor: null, manufacturer: null } : {}), updatedAt: new Date() })
     .where(eq(food.id, f.id))
   return c.json({ id: f.id })
 })
@@ -411,6 +444,53 @@ foods.delete('/foods/:id/rating', async (c) => {
     db.delete(ratingScore).where(and(eq(ratingScore.foodId, c.req.param('id')), eq(ratingScore.userId, me.id))),
     db.delete(rating).where(and(eq(rating.foodId, c.req.param('id')), eq(rating.userId, me.id))),
   ])
+  return c.body(null, 204)
+})
+
+// ── 구입 내역 (그룹원 누구나 추가, 고치기·지우기는 적은 사람·음식 등록자·관리자) ──
+foods.post('/foods/:id/purchases', async (c) => {
+  const db = getDb(c.env.DB)
+  const me = c.get('user')
+  const f = await loadFood(db, c.req.param('id'))
+  if (!f) return fail(c, 404, 'food_not_found', '음식을 찾을 수 없어요.')
+  const parsed = validatePurchaseInput(await c.req.json().catch(() => null))
+  if (!parsed.ok) return fail(c, 400, 'invalid_purchase', parsed.message)
+  const id = crypto.randomUUID()
+  const now = new Date()
+  await db.insert(foodPurchase).values({ id, foodId: f.id, ...parsed.value, createdBy: me.id, createdAt: now, updatedAt: now })
+  return c.json({ id }, 201)
+})
+
+async function loadPurchase(db: Db, foodId: string, purchaseId: string) {
+  return db.query.foodPurchase.findFirst({ where: and(eq(foodPurchase.id, purchaseId), eq(foodPurchase.foodId, foodId)) })
+}
+
+foods.put('/foods/:id/purchases/:purchaseId', async (c) => {
+  const db = getDb(c.env.DB)
+  const me = c.get('user')
+  const f = await loadFood(db, c.req.param('id'))
+  if (!f) return fail(c, 404, 'food_not_found', '음식을 찾을 수 없어요.')
+  const p = await loadPurchase(db, f.id, c.req.param('purchaseId'))
+  if (!p) return fail(c, 404, 'purchase_not_found', '구입 내역을 찾을 수 없어요.')
+  if (!canEditPurchase(me, f, p)) return fail(c, 403, 'forbidden', '적은 사람이나 관리자만 고칠 수 있어요.')
+  const parsed = validatePurchaseInput(await c.req.json().catch(() => null))
+  if (!parsed.ok) return fail(c, 400, 'invalid_purchase', parsed.message)
+  await db
+    .update(foodPurchase)
+    .set({ ...parsed.value, updatedAt: new Date() })
+    .where(eq(foodPurchase.id, p.id))
+  return c.json({ id: p.id })
+})
+
+foods.delete('/foods/:id/purchases/:purchaseId', async (c) => {
+  const db = getDb(c.env.DB)
+  const me = c.get('user')
+  const f = await loadFood(db, c.req.param('id'))
+  if (!f) return fail(c, 404, 'food_not_found', '음식을 찾을 수 없어요.')
+  const p = await loadPurchase(db, f.id, c.req.param('purchaseId'))
+  if (!p) return fail(c, 404, 'purchase_not_found', '구입 내역을 찾을 수 없어요.')
+  if (!canEditPurchase(me, f, p)) return fail(c, 403, 'forbidden', '적은 사람이나 관리자만 지울 수 있어요.')
+  await db.delete(foodPurchase).where(eq(foodPurchase.id, p.id))
   return c.body(null, 204)
 })
 
