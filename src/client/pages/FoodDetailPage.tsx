@@ -137,7 +137,7 @@ function TagSection({ food }: { food: FoodDetail }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {food.tags.map((t) => (
-        <Link key={t.id} to={`/?tag=${t.id}`} className="no-underline" aria-label={`${t.name} 태그 음식 보기`}>
+        <Link key={t.id} to={`/?tag=${t.id}`} className="inline-flex max-w-full no-underline" aria-label={`${t.name} 태그 음식 보기`}>
           <TagChip tag={t} className="text-sm" />
         </Link>
       ))}
