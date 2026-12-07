@@ -52,7 +52,7 @@ function PurchaseForm({ foodId, initial, onDone }: { foodId: string; initial?: P
     purchasedOn: initial?.purchasedOn ?? today(),
     place: initial?.place ?? '',
     volume: initial?.volume ?? '',
-    quantity: initial?.quantity != null ? String(initial.quantity) : '',
+    quantity: initial ? (initial.quantity != null ? String(initial.quantity) : '') : '1',
     price: initial?.price != null ? String(initial.price) : '',
     note: initial?.note ?? '',
   }))
@@ -92,29 +92,29 @@ function PurchaseForm({ foodId, initial, onDone }: { foodId: string; initial?: P
         </div>
         <div className="space-y-1">
           <label htmlFor={`${idp}-place`} className="block font-semibold">
-            구입처
+            구입처 <span className="text-danger">*</span>
           </label>
-          <Input id={`${idp}-place`} value={v.place} onChange={set('place')} placeholder="예: 쿠팡 또는 https://…" />
+          <Input id={`${idp}-place`} required value={v.place} onChange={set('place')} placeholder="예: 쿠팡 또는 https://…" />
         </div>
         <div className="space-y-1">
           <label htmlFor={`${idp}-volume`} className="block font-semibold">
-            용량
+            용량 <span className="text-danger">*</span>
           </label>
-          <Input id={`${idp}-volume`} value={v.volume} onChange={set('volume')} maxLength={VOLUME_MAX} placeholder="예: 1.05kg" />
+          <Input id={`${idp}-volume`} required value={v.volume} onChange={set('volume')} maxLength={VOLUME_MAX} placeholder="예: 1.05kg" />
         </div>
         <div className="grid grid-cols-[5rem_1fr] gap-3">
           <div className="space-y-1">
             <label htmlFor={`${idp}-qty`} className="block font-semibold">
-              갯수
+              갯수 <span className="text-danger">*</span>
             </label>
-            <Input id={`${idp}-qty`} value={v.quantity} onChange={set('quantity')} inputMode="numeric" placeholder="1" />
+            <Input id={`${idp}-qty`} required value={v.quantity} onChange={set('quantity')} inputMode="numeric" placeholder="예: 1" />
           </div>
           <div className="space-y-1">
             <label htmlFor={`${idp}-price`} className="block font-semibold">
-              가격 <span className="font-normal text-sm text-muted">(낸 돈 전체)</span>
+              가격 <span className="text-danger">*</span> <span className="font-normal text-sm text-muted">(낸 돈 전체)</span>
             </label>
             <div className="flex items-center gap-2">
-              <Input id={`${idp}-price`} value={v.price} onChange={set('price')} inputMode="numeric" placeholder="예: 11480" />
+              <Input id={`${idp}-price`} required value={v.price} onChange={set('price')} inputMode="numeric" placeholder="예: 11480" />
               <span>원</span>
             </div>
           </div>

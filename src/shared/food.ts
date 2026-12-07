@@ -155,10 +155,10 @@ export interface PurchaseView {
 
 export interface PurchaseInput {
   purchasedOn: string
-  place: string | null
-  volume: string | null
-  quantity: number | null
-  price: number | null
+  place: string
+  volume: string
+  quantity: number
+  price: number
   note: string | null
 }
 
@@ -272,25 +272,21 @@ export function validatePurchaseInput(raw: unknown): Validated<PurchaseInput> {
   if (!raw || typeof raw !== 'object') return { ok: false, message: '입력 형식이 올바르지 않아요.' }
   const r = raw as Record<string, unknown>
   if (!isIsoDate(r.purchasedOn)) return { ok: false, message: '구입일을 골라 주세요.' }
-  const place = typeof r.place === 'string' ? r.place.trim() || null : r.place == null ? null : undefined
-  if (place === undefined || (place && place.length > PLACE_MAX)) return { ok: false, message: '구입처가 너무 길어요.' }
+  const place = typeof r.place === 'string' ? r.place.trim() : ''
+  if (!place) return { ok: false, message: '구입처를 입력해 주세요. (예: 쿠팡 또는 주소)' }
+  if (place.length > PLACE_MAX) return { ok: false, message: '구입처가 너무 길어요.' }
   const volume = str(r.volume ?? null, VOLUME_MAX)
   if (volume === undefined) return { ok: false, message: `용량은 ${VOLUME_MAX}자까지 입력할 수 있어요.` }
+  if (!volume) return { ok: false, message: '용량을 입력해 주세요. (예: 1.05kg)' }
   const note = str(r.note ?? null, PURCHASE_NOTE_MAX)
   if (note === undefined) return { ok: false, message: `비고는 ${PURCHASE_NOTE_MAX}자까지 쓸 수 있어요.` }
-  let quantity: number | null = null
-  if (r.quantity != null && r.quantity !== '') {
-    if (typeof r.quantity !== 'number' || !Number.isInteger(r.quantity) || r.quantity < 1 || r.quantity > QUANTITY_MAX) {
-      return { ok: false, message: `갯수는 1~${QUANTITY_MAX} 사이 숫자로 입력해 주세요.` }
-    }
-    quantity = r.quantity
+  const quantity = r.quantity
+  if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > QUANTITY_MAX) {
+    return { ok: false, message: `갯수를 1~${QUANTITY_MAX} 사이 숫자로 입력해 주세요.` }
   }
-  let price: number | null = null
-  if (r.price != null && r.price !== '') {
-    if (typeof r.price !== 'number' || !Number.isInteger(r.price) || r.price < 0 || r.price > PRICE_MAX) {
-      return { ok: false, message: '가격은 0~1,000만 원 사이 숫자로 입력해 주세요.' }
-    }
-    price = r.price
+  const price = r.price
+  if (typeof price !== 'number' || !Number.isInteger(price) || price < 0 || price > PRICE_MAX) {
+    return { ok: false, message: '가격을 0~1,000만 원 사이 숫자로 입력해 주세요.' }
   }
   return { ok: true, value: { purchasedOn: r.purchasedOn, place, volume, quantity, price, note } }
 }
