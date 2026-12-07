@@ -7,15 +7,12 @@ export interface FoodFieldValues {
   distributor: string
   manufacturer: string
   storeName: string
-  price: string
-  sourceUrl: string
 }
 
-export const emptyFields: FoodFieldValues = { name: '', brand: '', distributor: '', manufacturer: '', storeName: '', price: '', sourceUrl: '' }
+export const emptyFields: FoodFieldValues = { name: '', brand: '', distributor: '', manufacturer: '', storeName: '' }
 
 /** 화면 입력값 → API 본문 */
 export function toFoodBody(kind: FoodKind, v: FoodFieldValues) {
-  const price = v.price.replace(/[^\d]/g, '')
   return {
     kind,
     name: v.name,
@@ -23,8 +20,6 @@ export function toFoodBody(kind: FoodKind, v: FoodFieldValues) {
     distributor: kind === 'delivery' ? null : v.distributor.trim() || null,
     manufacturer: kind === 'delivery' ? null : v.manufacturer.trim() || null,
     storeName: kind === 'delivery' ? v.storeName || null : null,
-    price: price ? Number(price) : null,
-    sourceUrl: v.sourceUrl.trim() || null,
   }
 }
 
@@ -66,15 +61,6 @@ export function FoodFields({ kind, values, onChange }: { kind: FoodKind; values:
           </div>
         </>
       )}
-      <Field id="food-price" label="가격" hint="산 가격이나 참고 가격 (선택)">
-        <div className="flex items-center gap-2">
-          <Input id="food-price" value={values.price} onChange={set('price')} inputMode="numeric" placeholder="예: 11480" className="max-w-48" />
-          <span>원</span>
-        </div>
-      </Field>
-      <Field id="food-url" label={kind === 'delivery' ? '가게·메뉴 링크' : '구매 링크'}>
-        <Input id="food-url" type="url" value={values.sourceUrl} onChange={set('sourceUrl')} placeholder="https://" />
-      </Field>
     </div>
   )
 }
