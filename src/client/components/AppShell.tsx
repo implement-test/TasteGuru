@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Columns3, Home, PlusCircle, RefreshCw, Settings, Star, type LucideIcon } from 'lucide-react'
 import { NavLink, Outlet, ScrollRestoration } from 'react-router'
 import { cn } from '@/client/lib/cn'
-import { useGoBack, useRouteHandle, useScrollingDown, useTyping } from '@/client/lib/nav'
+import { HEADER_ACTIONS_ID, useGoBack, useRouteHandle, useScrolledTitle, useScrollingDown, useTyping } from '@/client/lib/nav'
 import { usePullToRefresh } from '@/client/lib/pull-refresh'
 import { Logo } from './Logo'
 
@@ -26,26 +26,30 @@ function MobileHeader() {
   const handle = useRouteHandle()
   const goBack = useGoBack(handle?.back ?? '/')
   const hidden = useScrollingDown()
+  const scrolledTitle = useScrolledTitle()
+  const sub = !!handle?.back
   return (
     <header
       className={cn(
-        'sticky top-0 z-10 flex min-h-12 items-center gap-1 border-b-2 border-line bg-surface-2/95 px-2 py-1 backdrop-blur transition-transform duration-200 md:hidden',
+        'sticky top-0 z-10 grid min-h-12 grid-cols-[2.75rem_1fr_2.75rem] items-center gap-1 border-b-2 border-line bg-surface-2/95 px-2 py-1 backdrop-blur transition-transform duration-200 md:hidden',
         hidden && '-translate-y-full',
-        !handle && 'justify-center',
       )}
     >
-      {handle ? (
-        <>
-          <button type="button" onClick={goBack} className="flex size-11 shrink-0 items-center justify-center rounded-xl text-ink" aria-label="뒤로 가기">
-            <ArrowLeft size={24} aria-hidden />
-          </button>
-          <p className="min-w-0 truncate font-pixel text-lg font-bold">{handle.title}</p>
-        </>
+      {sub ? (
+        <button type="button" onClick={goBack} className="flex size-11 shrink-0 items-center justify-center rounded-xl text-ink" aria-label="뒤로 가기">
+          <ArrowLeft size={24} aria-hidden />
+        </button>
       ) : (
-        <NavLink to="/" className="flex px-2 py-2 font-pixel text-lg leading-none font-bold text-ink no-underline">
+        <span aria-hidden />
+      )}
+      {handle ? (
+        <p className={cn('min-w-0 truncate font-pixel text-lg font-bold', sub ? 'text-left' : 'text-center')}>{scrolledTitle ?? handle.title}</p>
+      ) : (
+        <NavLink to="/" className="flex justify-center px-2 py-2 font-pixel text-lg leading-none font-bold text-ink no-underline">
           TasteGuru
         </NavLink>
       )}
+      <div id={HEADER_ACTIONS_ID} className="flex justify-end" />
     </header>
   )
 }
@@ -106,7 +110,7 @@ export function AppShell() {
       <MobileHeader />
       <PullIndicator {...ptr} />
 
-      <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28 md:px-8 md:pb-10">
+      <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-28 md:px-8 md:pt-6 md:pb-10">
         <Outlet />
       </main>
 

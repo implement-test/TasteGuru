@@ -114,6 +114,12 @@
   --shadow-retro-sm: 2px 2px 0 0 var(--line);
 }
 
+/* 작은 글자 하한: 글자 크기 1·2단계에서도 12px 아래로 줄지 않게 (배지·날짜·하단 탭 등) */
+@theme {
+  --text-xs: max(0.75rem, 12px);
+  --text-xs--line-height: 1.4;
+}
+
 @layer base {
   html {
     background: var(--bg);

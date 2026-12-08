@@ -15,7 +15,7 @@ const TONE: Record<ChangeKind, 'mint' | 'lavender' | 'peach' | 'plain'> = {
 export function ChangelogPage() {
   return (
     <>
-      <h1 className="mb-1 text-2xl">업데이트 내역</h1>
+      <h1 className="mb-1 text-2xl max-md:sr-only">업데이트 내역</h1>
       <p className="mb-6 text-muted">현재 버전 v{__APP_VERSION__}</p>
       <ol className="space-y-6">
         {releases.map((r) => (

@@ -5,15 +5,19 @@ import { FoodImg } from './FoodImage'
 import { KindBadge } from './KindBadge'
 import { Stars } from './Stars'
 
-/** 카드의 태그는 한 줄만: 앞의 2개와 나머지 개수 */
+/** 카드의 태그는 첫 태그 하나와 나머지 개수만 (칩이 잘려 '#…'만 남지 않게) */
 function CardTags({ food }: { food: FoodSummary }) {
   if (!food.tags.length) return null
+  const rest = food.tags.length - 1
   return (
-    <p className="flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden" aria-label="태그">
-      {food.tags.slice(0, 2).map((t) => (
-        <TagChip key={t.id} tag={t} className="min-w-0 shrink" />
-      ))}
-      {food.tags.length > 2 && <span className="shrink-0 text-xs text-muted">+{food.tags.length - 2}</span>}
+    <p className="flex min-w-0 flex-nowrap items-center gap-1">
+      <TagChip tag={food.tags[0]} className="min-w-0 shrink" />
+      {rest > 0 && (
+        <span className="shrink-0 text-xs text-muted">
+          <span aria-hidden>+{rest}</span>
+          <span className="sr-only">외 태그 {rest}개</span>
+        </span>
+      )}
     </p>
   )
 }

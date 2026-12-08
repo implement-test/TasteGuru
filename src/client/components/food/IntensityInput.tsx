@@ -15,7 +15,7 @@ export function IntensityInput({ attribute, value, onChange }: { attribute: Tast
         {attribute.name}
       </legend>
       {attribute.guide && (
-        <p id={guideId} className="mb-1.5 text-xs text-muted">
+        <p id={guideId} className="mb-1.5 text-[max(0.8125rem,13px)] leading-snug text-muted">
           {attribute.guide}
         </p>
       )}

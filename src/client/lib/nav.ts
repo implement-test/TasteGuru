@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore, type RefObject } from 'react'
 import { useLocation, useMatches, useNavigate } from 'react-router'
 
-/** 라우트에 붙이는 정보: 휴대폰 상단 바의 화면 제목과, 바로 열었을 때 돌아갈 곳 */
+/** 라우트에 붙이는 정보: 휴대폰 상단 바의 화면 제목과, 하위 화면이면 바로 열었을 때 돌아갈 곳 */
 export interface RouteHandle {
   title: string
-  back: string
+  back?: string
 }
 
-/** 지금 화면의 상단 바 정보 (하위 화면이 아니면 null) */
+/** 지금 화면의 상단 바 정보 (홈처럼 정보가 없으면 null) */
 export function useRouteHandle(): RouteHandle | null {
   const matches = useMatches()
   for (let i = matches.length - 1; i >= 0; i--) {
@@ -74,4 +74,44 @@ export function useScrollingDown(threshold = 80) {
     return () => window.removeEventListener('scroll', onScroll)
   }, [threshold])
   return down
+}
+
+// 상단 바 제목 바꾸기: 상세 화면에서 본문 제목이 위로 사라지면 상단 바에 음식 이름을 보여 준다
+let scrolledTitle: string | null = null
+const titleSubs = new Set<() => void>()
+const setScrolledTitle = (t: string | null) => {
+  if (t === scrolledTitle) return
+  scrolledTitle = t
+  titleSubs.forEach((f) => f())
+}
+const subscribeTitle = (f: () => void) => {
+  titleSubs.add(f)
+  return () => titleSubs.delete(f)
+}
+
+/** 상단 바에 보일 제목 (본문 제목이 화면 위로 사라졌을 때만 값이 있다) */
+export function useScrolledTitle() {
+  return useSyncExternalStore(subscribeTitle, () => scrolledTitle)
+}
+
+/** ref의 제목이 화면 위로 밀려 올라가면 상단 바에 title을 보여 준다 */
+export function useTitleWhenScrolledPast(ref: RefObject<HTMLElement | null>, title: string | undefined) {
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !title || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(([e]) => setScrolledTitle(!e.isIntersecting && e.boundingClientRect.top < 0 ? title : null), { rootMargin: '-48px 0px 0px 0px' })
+    io.observe(el)
+    return () => {
+      io.disconnect()
+      setScrolledTitle(null)
+    }
+  }, [ref, title])
+}
+
+/** 휴대폰 상단 바 오른쪽 자리 (화면마다 '⋯' 메뉴를 넣는다) */
+export const HEADER_ACTIONS_ID = 'header-actions'
+export function useHeaderActionsSlot() {
+  const [el, setEl] = useState<HTMLElement | null>(null)
+  useEffect(() => setEl(document.getElementById(HEADER_ACTIONS_ID)), [])
+  return el
 }

@@ -79,7 +79,7 @@ export function MyRatingsPage() {
 
   return (
     <>
-      <h1 className="mb-1 text-2xl">내 평가</h1>
+      <h1 className="mb-1 text-2xl max-md:sr-only">내 평가</h1>
       <p className="mb-5 text-muted">내가 평가한 음식을 모아 봐요.</p>
 
       {isError ? (

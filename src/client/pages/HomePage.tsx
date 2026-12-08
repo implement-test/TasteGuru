@@ -1,11 +1,11 @@
-import { LayoutGrid, List, Plus, Search, X } from 'lucide-react'
+import { ChevronDown, LayoutGrid, List, Plus, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { EmptyState } from '@/client/components/EmptyState'
 import { FoodCard, FoodRow } from '@/client/components/food/FoodCard'
 import { Button } from '@/client/components/ui/button'
 import { Input } from '@/client/components/ui/input'
-import { TagToggle } from '@/client/components/tag/TagChip'
+import { tagColorProps, TagToggle } from '@/client/components/tag/TagChip'
 import { useFoods, useTags } from '@/client/lib/api'
 import { cn } from '@/client/lib/cn'
 import { FOOD_KIND_LABEL, isFoodKind, type FoodKind } from '@/shared/food'
@@ -37,6 +37,8 @@ export function HomePage() {
   const { data: tags } = useTags()
   // 쓰인 태그만 필터에 보여 준다 (지금 고른 태그는 항상)
   const tagOptions = (tags ?? []).filter((t) => t.foodCount > 0 || t.id === tag)
+  const selectedTag = tag ? tagOptions.find((t) => t.id === tag) : undefined
+  const [tagsOpen, setTagsOpen] = useState(false)
 
   // 검색칸은 자체 상태로 두고 주소에는 잠시 뒤 반영한다.
   // 주소 값을 그대로 value로 쓰면 반영이 한 박자 늦어 한글 조합이 깨진다 (예: '신' → 'ㅅ시신ㅅ시신')
@@ -103,13 +105,39 @@ export function HomePage() {
         </Button>
       </div>
 
-      <div className="mb-2 relative">
+      <div className="relative mb-1">
         <Search size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden />
         <Input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="이름·브랜드·가게로 찾기" aria-label="음식 검색" className="pl-10" />
       </div>
 
-      {/* 필터는 옆으로 미는 한 줄. 태그가 많아져도 목록이 밀려나지 않는다 */}
-      <div className="scroll-row -mx-4 mb-2 flex items-center gap-1.5 overflow-x-auto px-4 py-1">
+      {/* 태그·안 먹어본 것만·종류를 옆으로 미는 한 줄로. 태그 목록은 '#태그'를 눌러 펼친다 */}
+      <div className="scroll-row -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 py-1">
+        {tagOptions.length > 0 && (
+          <button
+            type="button"
+            aria-expanded={tagsOpen}
+            aria-controls="home-tag-filter"
+            onClick={() => setTagsOpen((o) => !o)}
+            style={selectedTag && !tagsOpen ? tagColorProps(selectedTag.color).style : undefined}
+            className={cn(
+              chip,
+              'inline-flex max-w-48 items-center gap-1',
+              selectedTag && !tagsOpen ? cn(tagColorProps(selectedTag.color).className, 'shadow-retro-sm') : 'border-dashed bg-surface',
+            )}
+          >
+            <span className="min-w-0 truncate">{selectedTag && !tagsOpen ? `#${selectedTag.name}` : '#태그'}</span>
+            <ChevronDown size={16} aria-hidden className={cn('shrink-0 transition-transform', tagsOpen && 'rotate-180')} />
+          </button>
+        )}
+        <button
+          type="button"
+          aria-pressed={unrated}
+          onClick={() => update('unrated', unrated ? '' : '1')}
+          className={cn(chip, unrated ? 'bg-mint shadow-retro-sm' : 'bg-surface')}
+        >
+          {unrated && <span aria-hidden>✓ </span>}안 먹어본 것만
+        </button>
+        <span aria-hidden className="mx-0.5 h-6 w-0.5 shrink-0 rounded-full bg-line/20" />
         <div role="group" aria-label="종류" className="flex gap-1.5">
           {KINDS.map((k) => (
             <button
@@ -123,18 +151,10 @@ export function HomePage() {
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          aria-pressed={unrated}
-          onClick={() => update('unrated', unrated ? '' : '1')}
-          className={cn(chip, unrated ? 'bg-mint shadow-retro-sm' : 'bg-surface')}
-        >
-          {unrated && <span aria-hidden>✓ </span>}안 먹어본 것만
-        </button>
       </div>
 
-      {tagOptions.length > 0 && (
-        <div role="group" aria-label="태그" className="scroll-row -mx-4 mb-2 flex items-center gap-1.5 overflow-x-auto px-4 py-1">
+      {tagsOpen && tagOptions.length > 0 && (
+        <div id="home-tag-filter" role="group" aria-label="태그" className="scroll-row -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 py-1">
           {tagOptions.map((t) => (
             <TagToggle key={t.id} tag={t} pressed={tag === t.id} onClick={() => update('tag', tag === t.id ? '' : t.id)} />
           ))}
@@ -144,18 +164,18 @@ export function HomePage() {
         </div>
       )}
 
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className="mt-1 mb-3 flex items-center gap-2">
         {foods && !isError && (
-          <p className="text-sm text-muted" aria-live="polite">
+          <p className="shrink-0 text-sm text-muted" aria-live="polite">
             {foods.length}개
           </p>
         )}
         {filtered && (
-          <button type="button" onClick={clearAll} className="inline-flex min-h-10 items-center gap-1 rounded-full px-2 text-sm text-accent">
-            <X size={14} aria-hidden /> 필터 {filterCount}개 모두 지우기
+          <button type="button" onClick={clearAll} className="inline-flex min-h-10 min-w-0 items-center gap-1 rounded-full px-1 text-sm text-accent">
+            <X size={14} aria-hidden className="shrink-0" /> <span className="truncate">필터 {filterCount}개 지우기</span>
           </button>
         )}
-        <label className="ml-auto flex items-center gap-2 text-sm">
+        <label className="ml-auto flex shrink-0 items-center text-sm">
           <span className="sr-only">정렬</span>
           <select
             value={sort}
@@ -166,14 +186,14 @@ export function HomePage() {
             <option value="top">평점 높은순</option>
           </select>
         </label>
-        <div role="group" aria-label="보기 방식" className="flex rounded-full border-2 border-line bg-surface">
-          <button type="button" aria-pressed={view === 'grid'} onClick={() => setView('grid')} aria-label="카드로 보기" className={cn('flex size-10 items-center justify-center rounded-full', view === 'grid' && 'bg-primary')}>
-            <LayoutGrid size={18} aria-hidden />
-          </button>
-          <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')} aria-label="목록으로 보기" className={cn('flex size-10 items-center justify-center rounded-full', view === 'list' && 'bg-primary')}>
-            <List size={18} aria-hidden />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setView(view === 'grid' ? 'list' : 'grid')}
+          aria-label={view === 'grid' ? '목록으로 보기' : '카드로 보기'}
+          className="flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-line bg-surface"
+        >
+          {view === 'grid' ? <List size={18} aria-hidden /> : <LayoutGrid size={18} aria-hidden />}
+        </button>
       </div>
 
       {isError ? (
