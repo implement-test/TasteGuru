@@ -72,7 +72,7 @@ export function FoodEditPage() {
   if (!data || !data.food.canEdit) return <Navigate to={`/foods/${id}`} replace />
   return (
     <>
-      <h1 className="mb-6 text-2xl">음식 정보 수정</h1>
+      <h1 className="mb-6 text-2xl max-md:sr-only">음식 정보 수정</h1>
       <EditForm food={data.food} />
     </>
   )

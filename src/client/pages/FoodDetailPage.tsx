@@ -17,6 +17,7 @@ import { api, HttpError, queryKeys, uploadImage, useFood } from '@/client/lib/ap
 import { cn } from '@/client/lib/cn'
 import { shortDate } from '@/client/lib/format'
 import { compressImage } from '@/client/lib/image'
+import { useTitleWhenScrolledPast } from '@/client/lib/nav'
 import { MAX_IMAGES, MEMO_MAX, type AttributeStat, type FoodDetail, type RatingView, type Tag, type TasteAttribute } from '@/shared/food'
 
 function Gallery({ food }: { food: FoodDetail }) {
@@ -336,6 +337,8 @@ export function FoodDetailPage() {
   const { data, isPending, error } = useFood(id)
   const [editing, setEditing] = useState(params.get('rate') === '1')
   const ratingRef = useRef<HTMLDivElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  useTitleWhenScrolledPast(titleRef, data?.food.name)
   const navState = location.state as { uploadFailed?: number; comparison?: { id: string; title: string } } | null
   const uploadFailed = navState?.uploadFailed ?? 0
   const fromComparison = navState?.comparison
@@ -393,7 +396,7 @@ export function FoodDetailPage() {
         <Gallery food={food} />
         <div className="space-y-3">
           <KindBadge kind={food.kind} />
-          <h1 className="text-2xl leading-tight">{food.name}</h1>
+          <h1 ref={titleRef} className="text-2xl leading-tight">{food.name}</h1>
           {(food.brand || food.storeName) && <p className="text-lg text-muted">{food.brand ?? food.storeName}</p>}
           {!food.myRating && (
             <Button className="w-full sm:w-auto" onClick={() => ratingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>

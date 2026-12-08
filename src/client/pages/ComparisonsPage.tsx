@@ -87,7 +87,7 @@ export function ComparisonsPage() {
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="mb-1 text-2xl">묶음 비교</h1>
+          <h1 className="mb-1 text-2xl max-md:sr-only">묶음 비교</h1>
           <p className="text-muted">비슷한 음식을 모아 점수와 맛을 나란히 비교해요.</p>
         </div>
         {!creating && (

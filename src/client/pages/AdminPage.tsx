@@ -133,7 +133,7 @@ export function AdminPage() {
 
   return (
     <>
-      <h1 className="mb-6 text-2xl">멤버·초대 관리</h1>
+      <h1 className="mb-6 text-2xl max-md:sr-only">멤버·초대 관리</h1>
       <div className="space-y-6">
         <Card>
           <CardTitle>초대 링크</CardTitle>

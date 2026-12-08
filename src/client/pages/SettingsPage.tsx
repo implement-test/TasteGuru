@@ -73,7 +73,7 @@ export function SettingsPage() {
 
   return (
     <>
-      <h1 className="mb-6 text-2xl">설정</h1>
+      <h1 className="mb-6 text-2xl max-md:sr-only">설정</h1>
       <div className="space-y-6">
         <Card>
           <CardTitle>프로필</CardTitle>

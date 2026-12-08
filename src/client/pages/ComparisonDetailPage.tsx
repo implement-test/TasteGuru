@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { BackLink } from '@/client/components/BackLink'
 import { Link, useNavigate, useParams } from 'react-router'
 import { EmptyState } from '@/client/components/EmptyState'
@@ -11,6 +11,7 @@ import { Card, CardTitle } from '@/client/components/ui/card'
 import { Input } from '@/client/components/ui/input'
 import { Segmented } from '@/client/components/ui/segmented'
 import { api, HttpError, queryKeys, useComparison, useFoods } from '@/client/lib/api'
+import { useTitleWhenScrolledPast } from '@/client/lib/nav'
 import { shortDate } from '@/client/lib/format'
 import { COMPARISON_DESC_MAX, COMPARISON_TITLE_MAX, MAX_COMPARISON_ITEMS, type ComparisonDetail, type ComparisonFood } from '@/shared/comparison'
 import type { TasteAttribute } from '@/shared/food'
@@ -221,7 +222,7 @@ function CompareTable({ data, mode }: { data: Data; mode: Mode }) {
                       <span className="flex flex-col gap-0.5">
                         <span className="flex items-center gap-1.5">
                           <span className="font-pixel text-lg font-bold">{f.avgOverall}</span>
-                          {f.avgOverall === best && items.length > 1 && <span className="rounded-full border-2 border-line bg-butter px-1.5 text-[0.7rem] font-bold">1위</span>}
+                          {f.avgOverall === best && items.length > 1 && <span className="rounded-full border-2 border-line bg-butter px-1.5 text-xs font-bold">1위</span>}
                         </span>
                         <Stars value={f.avgOverall} size={12} />
                         <span className="text-xs text-muted">{f.ratingCount}명</span>
@@ -387,6 +388,8 @@ export function ComparisonDetailPage() {
   const { data, isPending, error } = useComparison(id)
   const [mode, setMode] = useState<Mode>('avg')
   const [editing, setEditing] = useState(false)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  useTitleWhenScrolledPast(titleRef, data?.comparison.title)
   const remove = useMutation({
     mutationFn: () => api<void>(`/api/comparisons/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
@@ -416,7 +419,7 @@ export function ComparisonDetailPage() {
         </Card>
       ) : (
         <div className="space-y-1">
-          <h1 className="text-2xl leading-tight">{c.title}</h1>
+          <h1 ref={titleRef} className="text-2xl leading-tight">{c.title}</h1>
           {c.description && <p className="text-muted">{c.description}</p>}
           <p className="text-sm text-muted">
             {c.createdBy?.nickname ?? '알 수 없음'} · {shortDate(c.updatedAt)}

@@ -237,7 +237,7 @@ export function TagsPage() {
     <div className="space-y-6">
       <BackLink fallback="/" label="뒤로" />
       <div>
-        <h1 className="mb-1 text-2xl">태그 관리</h1>
+        <h1 className="mb-1 text-2xl max-md:sr-only">태그 관리</h1>
         <p className="text-muted">태그는 누구나 만들 수 있고, 이름·색 변경과 삭제는 만든 사람과 관리자가 할 수 있어요.</p>
       </div>
 

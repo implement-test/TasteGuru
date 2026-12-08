@@ -64,7 +64,7 @@ function ModeTabs({ mode, onChange, kind, searchEnabled }: { mode: Mode; onChang
         >
           <t.icon size={20} aria-hidden />
           {t.label}
-          {t.note && <span className="text-[0.7rem] font-normal text-muted">{t.note}</span>}
+          {t.note && <span className="text-xs font-normal text-muted">{t.note}</span>}
         </button>
       ))}
     </div>
@@ -225,7 +225,7 @@ export function FoodNewPage() {
 
   return (
     <>
-      <h1 className="mb-6 text-2xl">음식 추가</h1>
+      <h1 className="mb-6 text-2xl max-md:sr-only">음식 추가</h1>
       {compareId && (
         <p className="-mt-3 mb-5 rounded-xl border-2 border-line bg-lavender p-3 text-sm" role="note">
           저장하면 ‘{compareTitle ?? '묶음'}’에 바로 넣어요. <Link to={`/compare/${compareId}`}>묶음으로 돌아가기</Link>
