@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { askConfirm, toast } from '@/client/components/Overlays'
-import { Pencil, Trash2 } from 'lucide-react'
+import { StackSkeleton } from '@/client/components/Skeleton'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { BackLink } from '@/client/components/BackLink'
 import { Link } from 'react-router'
@@ -236,31 +237,40 @@ export function TagsPage() {
       toast(t.existed ? '이미 있는 태그예요' : '태그를 만들었어요')
       invalidate()
       setFormKey((k) => k + 1)
+      setCreating(false)
     },
   })
+  const [creating, setCreating] = useState(false)
 
   return (
     <div className="space-y-6">
       <BackLink fallback="/" label="뒤로" />
       <div>
         <h1 className="mb-1 text-2xl max-md:sr-only">태그 관리</h1>
-        <p className="text-muted">태그는 누구나 만들 수 있고, 이름·색 변경과 삭제는 만든 사람과 관리자가 할 수 있어요.</p>
+        <p className="text-sm text-muted">태그는 누구나 만들 수 있고, 이름·색 변경과 삭제는 만든 사람과 관리자가 할 수 있어요.</p>
       </div>
 
-      <Card>
-        <CardTitle>새 태그</CardTitle>
-        <TagForm key={formKey} initial={{ name: '', color: 'mint' }} submitLabel="만들기" onSubmit={(v) => create.mutate(v)} pending={create.isPending} error={create.error} />
-        {create.data?.existed && <p className="mt-2 text-sm text-muted" role="status">‘{create.data.name}’ 태그가 이미 있어요.</p>}
-      </Card>
+      {/* 새 태그 입력 폼은 접어 두고 목록을 먼저 보여 준다 */}
+      {creating ? (
+        <Card>
+          <CardTitle>새 태그</CardTitle>
+          <TagForm key={formKey} initial={{ name: '', color: 'mint' }} submitLabel="만들기" onSubmit={(v) => create.mutate(v)} pending={create.isPending} error={create.error} />
+          <Button variant="ghost" className="mt-2" onClick={() => setCreating(false)}>
+            닫기
+          </Button>
+        </Card>
+      ) : (
+        <Button className="w-full sm:w-auto" onClick={() => setCreating(true)}>
+          <Plus size={18} aria-hidden /> 새 태그
+        </Button>
+      )}
 
       <Card>
         <CardTitle>태그 {tags ? `(${tags.length})` : ''}</CardTitle>
         {isError ? (
           <p className="text-danger">불러오지 못했어요.</p>
         ) : isPending ? (
-          <p className="text-muted" role="status">
-            불러오는 중…
-          </p>
+          <StackSkeleton count={4} className="space-y-2" />
         ) : tags.length ? (
           <ul className="divide-y-2 divide-surface-2">
             {tags.map((t) => (
