@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { StackSkeleton } from '@/client/components/Skeleton'
 import { Plus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -102,9 +103,7 @@ export function ComparisonsPage() {
       {isError ? (
         <p className="text-danger">불러오지 못했어요.</p>
       ) : isPending ? (
-        <p className="text-muted" role="status">
-          불러오는 중…
-        </p>
+        <StackSkeleton count={3} />
       ) : data.length ? (
         <ul className="space-y-3">
           {data.map((c) => (

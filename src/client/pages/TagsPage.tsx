@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { askConfirm, toast } from '@/client/components/Overlays'
 import { Pencil, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { BackLink } from '@/client/components/BackLink'
@@ -169,13 +170,17 @@ function TagRow({ tag }: { tag: TagItem }) {
   const update = useMutation({
     mutationFn: (v: { name: string; color: TagColor }) => api(`/api/tags/${tag.id}`, { method: 'PATCH', body: JSON.stringify(v) }),
     onSuccess: () => {
+      toast('태그를 고쳤어요')
       invalidate()
       setEditing(false)
     },
   })
   const remove = useMutation({
     mutationFn: () => api<void>(`/api/tags/${tag.id}`, { method: 'DELETE' }),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      toast('태그를 지웠어요')
+      invalidate()
+    },
   })
   if (editing) {
     return (
@@ -205,7 +210,7 @@ function TagRow({ tag }: { tag: TagItem }) {
             className="px-2.5 text-danger"
             title="지우기"
             disabled={remove.isPending}
-            onClick={() => confirm(tag.foodCount ? `‘${tag.name}’ 태그를 지울까요? 음식 ${tag.foodCount}개에서도 빠져요.` : `‘${tag.name}’ 태그를 지울까요?`) && remove.mutate()}
+            onClick={async () => (await askConfirm({ title: `‘${tag.name}’ 태그를 지울까요?`, message: tag.foodCount ? `음식 ${tag.foodCount}개에서도 빠져요.` : undefined })) && remove.mutate()}
             aria-label={`${tag.name} 태그 지우기`}
           >
             <Trash2 size={18} aria-hidden />
@@ -227,7 +232,8 @@ export function TagsPage() {
   const [formKey, setFormKey] = useState(0)
   const create = useMutation({
     mutationFn: (v: { name: string; color: TagColor }) => api<TagItem & { existed?: boolean }>('/api/tags', { method: 'POST', body: JSON.stringify(v) }),
-    onSuccess: () => {
+    onSuccess: (t) => {
+      toast(t.existed ? '이미 있는 태그예요' : '태그를 만들었어요')
       invalidate()
       setFormKey((k) => k + 1)
     },

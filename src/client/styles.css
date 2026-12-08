@@ -27,6 +27,8 @@
   --danger: #b42318;
   --focus: #6a3fd1;
   --star: #f5b301;
+  --shadow: #2a2633;
+  --bar: #ffb3c7;
   color-scheme: light;
 }
 
@@ -37,7 +39,7 @@
   --surface-2: #2e2c40;
   --ink: #f5f2fa;
   --muted: #bdb7cc;
-  --line: #c9c3db;
+  --line: #a39cb8;
   --peach: #5e4038;
   --mint: #29493d;
   --lavender: #403868;
@@ -48,6 +50,8 @@
   --danger: #ff9c94;
   --focus: #c3aeff;
   --star: #f5b301;
+  --shadow: #000000;
+  --bar: #e58fae;
   color-scheme: dark;
 }
 
@@ -59,7 +63,7 @@
     --surface-2: #2e2c40;
     --ink: #f5f2fa;
     --muted: #bdb7cc;
-    --line: #c9c3db;
+    --line: #a39cb8;
     --peach: #5e4038;
     --mint: #29493d;
     --lavender: #403868;
@@ -70,6 +74,8 @@
     --danger: #ff9c94;
     --focus: #c3aeff;
     --star: #f5b301;
+    --shadow: #000000;
+    --bar: #e58fae;
     color-scheme: dark;
   }
 }
@@ -108,10 +114,12 @@
   --color-danger: var(--danger);
   --color-focus: var(--focus);
   --color-star: var(--star);
+  --color-bar: var(--bar);
   --font-sans: 'Pretendard Variable', Pretendard, system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --font-pixel: 'Galmuri11', 'Pretendard Variable', system-ui, sans-serif;
-  --shadow-retro: 3px 3px 0 0 var(--line);
-  --shadow-retro-sm: 2px 2px 0 0 var(--line);
+  /* 레트로 그림자: 다크 모드에서는 검정이라 카드 둘레가 빛나 보이지 않는다 */
+  --shadow-retro: 3px 3px 0 0 var(--shadow);
+  --shadow-retro-sm: 2px 2px 0 0 var(--shadow);
 }
 
 /* 작은 글자 하한: 글자 크기 1·2단계에서도 12px 아래로 줄지 않게 (배지·날짜·하단 탭 등) */

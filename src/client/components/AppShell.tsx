@@ -5,6 +5,7 @@ import { cn } from '@/client/lib/cn'
 import { HEADER_ACTIONS_ID, useGoBack, useRouteHandle, useScrolledTitle, useScrollingDown, useTyping } from '@/client/lib/nav'
 import { usePullToRefresh } from '@/client/lib/pull-refresh'
 import { Logo } from './Logo'
+import { Overlays } from './Overlays'
 
 interface NavItem {
   to: string
@@ -43,7 +44,7 @@ function MobileHeader() {
         <span aria-hidden />
       )}
       {handle ? (
-        <p className={cn('min-w-0 truncate font-pixel text-lg font-bold', sub ? 'text-left' : 'text-center')}>{scrolledTitle ?? handle.title}</p>
+        <p className={cn('min-w-0 truncate text-lg font-bold', scrolledTitle ? 'font-sans' : 'font-pixel', sub ? 'text-left' : 'text-center')}>{scrolledTitle ?? handle.title}</p>
       ) : (
         <NavLink to="/" className="flex justify-center px-2 py-2 font-pixel text-lg leading-none font-bold text-ink no-underline">
           TasteGuru
@@ -110,6 +111,7 @@ export function AppShell() {
       <MobileHeader />
       <PullIndicator {...ptr} />
 
+      <Overlays />
       <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-28 md:px-8 md:pt-6 md:pb-10">
         <Outlet />
       </main>

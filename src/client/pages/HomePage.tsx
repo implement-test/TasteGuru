@@ -1,4 +1,5 @@
 import { ChevronDown, LayoutGrid, List, Plus, Search, X } from 'lucide-react'
+import { FoodListSkeleton } from '@/client/components/Skeleton'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { EmptyState } from '@/client/components/EmptyState'
@@ -199,9 +200,7 @@ export function HomePage() {
       {isError ? (
         <p className="text-danger">목록을 불러오지 못했어요.</p>
       ) : isPending ? (
-        <p className="text-muted" role="status">
-          불러오는 중…
-        </p>
+        <FoodListSkeleton view={view} />
       ) : !foods.length ? (
         filtered ? (
           <EmptyState emoji="🔍" title="찾는 음식이 없어요">

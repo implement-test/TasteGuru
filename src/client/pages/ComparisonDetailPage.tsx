@@ -1,4 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { StackSkeleton } from '@/client/components/Skeleton'
+import { askConfirm, toast } from '@/client/components/Overlays'
 import { ChevronLeft, ChevronRight, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { BackLink } from '@/client/components/BackLink'
@@ -172,6 +174,7 @@ function CompareTable({ data, mode }: { data: Data; mode: Mode }) {
   })
   const remove = useMutation({
     mutationFn: (foodId: string) => api<void>(`/api/comparisons/${c.id}/items/${foodId}`, { method: 'DELETE' }),
+    onSuccess: () => toast('묶음에서 뺐어요'),
     onSettled: invalidate,
   })
   const move = (i: number, dir: -1 | 1) => {
@@ -202,7 +205,7 @@ function CompareTable({ data, mode }: { data: Data; mode: Mode }) {
                     index={i}
                     count={items.length}
                     onMove={(dir) => move(i, dir)}
-                    onRemove={() => confirm(`‘${f.name}’을(를) 이 묶음에서 뺄까요? 음식과 평가는 그대로 남아요.`) && remove.mutate(f.id)}
+                    onRemove={async () => (await askConfirm({ title: `‘${f.name}’을(를) 이 묶음에서 뺄까요?`, message: '음식과 평가는 그대로 남아요.', confirmLabel: '빼기' })) && remove.mutate(f.id)}
                   />
                 </th>
               ))}
@@ -393,13 +396,14 @@ export function ComparisonDetailPage() {
   const remove = useMutation({
     mutationFn: () => api<void>(`/api/comparisons/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
+      toast('묶음을 지웠어요')
       qc.invalidateQueries({ queryKey: queryKeys.comparisons })
       qc.removeQueries({ queryKey: queryKeys.comparison(id) })
       navigate('/compare', { replace: true })
     },
   })
 
-  if (isPending) return <p role="status">불러오는 중…</p>
+  if (isPending) return <StackSkeleton count={3} />
   if (error || !data) {
     return (
       <EmptyState level={1} emoji="⚖️" title={error instanceof HttpError && error.status === 404 ? '묶음을 찾을 수 없어요' : '불러오지 못했어요'}>
@@ -419,7 +423,7 @@ export function ComparisonDetailPage() {
         </Card>
       ) : (
         <div className="space-y-1">
-          <h1 ref={titleRef} className="text-2xl leading-tight">{c.title}</h1>
+          <h1 ref={titleRef} className="font-sans text-2xl leading-tight font-bold tracking-normal">{c.title}</h1>
           {c.description && <p className="text-muted">{c.description}</p>}
           <p className="text-sm text-muted">
             {c.createdBy?.nickname ?? '알 수 없음'} · {shortDate(c.updatedAt)}
@@ -429,7 +433,7 @@ export function ComparisonDetailPage() {
               <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
                 <Pencil size={16} aria-hidden /> 제목 수정
               </Button>
-              <Button size="sm" variant="danger" disabled={remove.isPending} onClick={() => confirm(`‘${c.title}’ 묶음을 지울까요? 음식과 평가는 그대로 남아요.`) && remove.mutate()}>
+              <Button size="sm" variant="danger" disabled={remove.isPending} onClick={async () => (await askConfirm({ title: `‘${c.title}’ 묶음을 지울까요?`, message: '음식과 평가는 그대로 남아요.' })) && remove.mutate()}>
                 <Trash2 size={16} aria-hidden /> 삭제
               </Button>
             </div>

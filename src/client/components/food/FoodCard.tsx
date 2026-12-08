@@ -22,26 +22,39 @@ function CardTags({ food }: { food: FoodSummary }) {
   )
 }
 
-const score = (food: FoodSummary) => (food.avgOverall != null ? `${food.avgOverall} (${food.ratingCount}명)` : '평가 없음')
+const avgText = (food: FoodSummary) => (food.avgOverall != null ? `${food.avgOverall}` : '평가 없음')
+
+/** 별점 한 줄: ★★★★☆ 4.5 (3명) · 나 4. 카드(compact)에서는 인원 수를 빼 한 줄에 맞춘다 */
+function ScoreLine({ food, compact }: { food: FoodSummary; compact?: boolean }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-1.5 text-sm">
+      <Stars value={food.avgOverall} size={compact ? 12 : 14} />
+      <span className={food.avgOverall != null ? 'font-semibold' : 'text-muted'}>{avgText(food)}</span>
+      {!compact && food.ratingCount > 0 && <span className="text-muted">({food.ratingCount}명)</span>}
+      {food.myOverall != null && <span className="whitespace-nowrap text-muted">· 나 {food.myOverall}</span>}
+    </p>
+  )
+}
 
 export function FoodCard({ food }: { food: FoodSummary }) {
+  const sub = food.brand ?? food.storeName
   return (
     <Link
       to={`/foods/${food.id}`}
       className="group flex w-full flex-col overflow-hidden rounded-2xl border-2 border-line bg-surface text-ink no-underline shadow-retro transition-transform hover:-translate-y-0.5"
     >
-      <FoodImg src={food.thumbnail} className="aspect-[4/3] w-full border-b-2 border-line" />
-      <div className="flex min-w-0 flex-1 flex-col gap-1 p-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="relative border-b-2 border-line">
+        <FoodImg src={food.thumbnail} className="aspect-[4/3] w-full" />
+        <span className="absolute top-1.5 left-1.5">
           <KindBadge kind={food.kind} />
-          {food.myOverall != null && <span className="text-xs whitespace-nowrap text-muted">내 점수 {food.myOverall}</span>}
-        </div>
-        <p className="line-clamp-2 font-semibold leading-snug">{food.name}</p>
-        {(food.brand || food.storeName) && <p className="truncate text-sm text-muted">{food.brand ?? food.storeName}</p>}
-        <CardTags food={food} />
-        <div className="mt-auto flex flex-wrap items-center gap-x-1.5 pt-1 text-sm">
-          <Stars value={food.avgOverall} size={14} />
-          <span className="whitespace-nowrap text-muted">{score(food)}</span>
+        </span>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1 p-2.5">
+        <p className="line-clamp-2 font-bold leading-snug">{food.name}</p>
+        <ScoreLine food={food} compact />
+        {sub && <p className="truncate text-sm text-muted">{sub}</p>}
+        <div className="mt-auto pt-0.5">
+          <CardTags food={food} />
         </div>
       </div>
     </Link>
@@ -50,6 +63,7 @@ export function FoodCard({ food }: { food: FoodSummary }) {
 
 /** 목록형 보기: 작은 사진 + 글. 한 화면에 더 많이 보인다 */
 export function FoodRow({ food }: { food: FoodSummary }) {
+  const sub = food.brand ?? food.storeName
   return (
     <Link
       to={`/foods/${food.id}`}
@@ -57,15 +71,11 @@ export function FoodRow({ food }: { food: FoodSummary }) {
     >
       <FoodImg src={food.thumbnail} className="size-18 shrink-0 rounded-xl border-2 border-line text-2xl" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="truncate font-semibold leading-snug">{food.name}</p>
+        <p className="truncate font-bold leading-snug">{food.name}</p>
+        <ScoreLine food={food} />
         <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted">
           <KindBadge kind={food.kind} />
-          {(food.brand || food.storeName) && <span className="truncate">{food.brand ?? food.storeName}</span>}
-        </p>
-        <p className="flex flex-wrap items-center gap-x-1.5 text-sm">
-          <Stars value={food.avgOverall} size={14} />
-          <span className="whitespace-nowrap text-muted">{score(food)}</span>
-          {food.myOverall != null && <span className="text-xs whitespace-nowrap text-muted">· 내 점수 {food.myOverall}</span>}
+          {sub && <span className="truncate">{sub}</span>}
         </p>
       </div>
     </Link>
