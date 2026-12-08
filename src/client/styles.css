@@ -74,18 +74,21 @@
   }
 }
 
-/* 글자 크기 4단계: 모든 크기를 rem으로 지정해 루트 크기만 바꾼다 */
+/* 글자 크기 5단계(14~18px, 1px 간격): 모든 크기를 rem으로 지정해 루트 크기만 바꾼다 */
 :root {
   font-size: 16px;
 }
-:root[data-font-size='sm'] {
+:root[data-font-size='1'] {
   font-size: 14px;
 }
-:root[data-font-size='lg'] {
-  font-size: 18px;
+:root[data-font-size='2'] {
+  font-size: 15px;
 }
-:root[data-font-size='xl'] {
-  font-size: 20px;
+:root[data-font-size='4'] {
+  font-size: 17px;
+}
+:root[data-font-size='5'] {
+  font-size: 18px;
 }
 
 @theme inline {
@@ -150,9 +153,9 @@
   }
 }
 
-/* 아이폰은 글자가 16px보다 작은 입력칸을 누르면 화면을 확대한다. '작게' 글자 크기에서도 입력칸은 16px 유지 */
+/* 아이폰은 글자가 16px보다 작은 입력칸을 누르면 화면을 확대한다. 1·2단계 글자 크기에서도 입력칸은 16px 유지 */
 @media (pointer: coarse) {
-  :root[data-font-size='sm'] :is(input:not([type='radio'], [type='checkbox']), select, textarea) {
+  :root:is([data-font-size='1'], [data-font-size='2']) :is(input:not([type='radio'], [type='checkbox']), select, textarea) {
     font-size: 16px;
   }
 }

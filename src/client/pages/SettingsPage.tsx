@@ -54,10 +54,11 @@ const THEMES: { value: Theme; label: string }[] = [
 ]
 
 const FONT_SIZES: { value: FontSize; label: string }[] = [
-  { value: 'sm', label: '작게' },
-  { value: 'md', label: '보통' },
-  { value: 'lg', label: '크게' },
-  { value: 'xl', label: '아주 크게' },
+  { value: '1', label: '1단계 · 작게' },
+  { value: '2', label: '2단계 · 조금 작게' },
+  { value: '3', label: '3단계 · 보통' },
+  { value: '4', label: '4단계 · 조금 크게' },
+  { value: '5', label: '5단계 · 크게' },
 ]
 
 export function SettingsPage() {
@@ -83,7 +84,23 @@ export function SettingsPage() {
         <Card className="space-y-5">
           <CardTitle className="mb-0">화면</CardTitle>
           <Segmented legend="테마" value={prefs.theme} options={THEMES} onChange={prefs.setTheme} />
-          <Segmented legend="글자 크기" value={prefs.fontSize} options={FONT_SIZES} onChange={prefs.setFontSize} />
+          <div>
+            <label htmlFor="font-size" className="mb-2 block font-semibold">
+              글자 크기
+            </label>
+            <select
+              id="font-size"
+              value={prefs.fontSize}
+              onChange={(e) => prefs.setFontSize(e.target.value as FontSize)}
+              className="min-h-11 w-full rounded-xl border-2 border-line bg-surface px-3 text-base text-ink"
+            >
+              {FONT_SIZES.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </div>
           <p className="rounded-xl bg-surface-2 p-3 text-muted">미리보기: 바삭한 군만두, 짠맛 3 · 매운맛 1</p>
           <p className="text-sm text-muted">화면 설정은 이 기기에만 저장돼요.</p>
         </Card>
