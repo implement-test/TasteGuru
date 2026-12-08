@@ -34,7 +34,7 @@ describe('제품 정보', () => {
     expect(list.map((f) => f.id)).toContain(foodId)
   })
 
-  it('배달 메뉴는 유통사·제조사를 비운다', async () => {
+  it('배달/외식은 유통사·제조사를 비운다', async () => {
     const res = await call('/api/foods', { method: 'POST', cookie: member, json: { kind: 'delivery', name: '찌개', storeName: '식당', distributor: 'x' } })
     const { id } = (await res.json()) as { id: string }
     expect((await detail(member, id)).distributor).toBeNull()

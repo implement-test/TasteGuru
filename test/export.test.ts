@@ -38,7 +38,7 @@ describe('내보내기', () => {
     expect(lines[0]).toBe('음식,종류,브랜드/가게,태그,내 종합 점수,단맛,짠맛,매운맛,신맛,쓴맛,감칠맛,느끼함,식감,메모,그룹 평균,평가 인원,평가일')
     expect(text).not.toContain('남의 평가만')
     expect(text).toContain('"만두, ""왕""",완제품,CJ,반찬,4,,,2,,,,,,"맵지만, 맛있음",3,2,')
-    expect(text).toContain(`"'=HYPERLINK(""x"")",배달 메뉴,엄마손,,2`)
+    expect(text).toContain(`"'=HYPERLINK(""x"")",배달/외식,엄마손,,2`)
   })
 
   it('전체 JSON은 관리자만, 세션·토큰 없이 앱 데이터를 담는다', async () => {

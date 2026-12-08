@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Camera, ChevronLeft, ChevronRight, Link2, PencilLine, Search, X } from 'lucide-react'
+import { Camera, ChevronLeft, ChevronRight, ImagePlus, Link2, PencilLine, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { emptyFields, FoodFields, toFoodBody, type FoodFieldValues } from '@/client/components/food/FoodFields'
@@ -44,7 +44,7 @@ function useSimilarFoods(name: string) {
 function ModeTabs({ mode, onChange, kind, searchEnabled }: { mode: Mode; onChange: (m: Mode) => void; kind: FoodKind; searchEnabled: boolean }) {
   const tabs: { id: Mode; label: string; icon: typeof Link2; disabled?: boolean; note?: string }[] = [
     { id: 'search', label: '네이버 검색', icon: Search, disabled: !searchEnabled, note: searchEnabled ? undefined : '준비 중' },
-    { id: 'url', label: '링크 붙여넣기', icon: Link2, disabled: kind === 'delivery', note: kind === 'delivery' ? '배달 메뉴는 직접 입력해 주세요' : undefined },
+    { id: 'url', label: '링크 붙여넣기', icon: Link2, disabled: kind === 'delivery', note: kind === 'delivery' ? '배달/외식은 직접 입력해 주세요' : undefined },
     { id: 'manual', label: '직접 입력', icon: PencilLine },
   ]
   return (
@@ -94,6 +94,7 @@ export function FoodNewPage() {
   const [tagIds, setTagIds] = useState<string[]>([])
   const [formError, setFormError] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const cameraInput = useRef<HTMLInputElement>(null)
   const similar = useSimilarFoods(fields.name)
 
   // 화면을 떠날 때 미리보기용 object URL 해제
@@ -358,16 +359,28 @@ export function FoodNewPage() {
                     </li>
                   ))}
                   {photos.length < MAX_IMAGES && (
-                    <li>
-                      <button
-                        type="button"
-                        onClick={() => fileInput.current?.click()}
-                        className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-line bg-surface-2 text-sm"
-                      >
-                        <Camera size={24} aria-hidden />
-                        사진 추가
-                      </button>
-                    </li>
+                    <>
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() => cameraInput.current?.click()}
+                          className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-line bg-surface-2 text-sm"
+                        >
+                          <Camera size={24} aria-hidden />
+                          카메라 촬영
+                        </button>
+                      </li>
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() => fileInput.current?.click()}
+                          className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-line bg-surface-2 text-sm"
+                        >
+                          <ImagePlus size={24} aria-hidden />
+                          사진 추가
+                        </button>
+                      </li>
+                    </>
                   )}
                 </ul>
                 <input
@@ -376,6 +389,19 @@ export function FoodNewPage() {
                   accept="image/*"
                   multiple
                   aria-label="사진 파일 고르기"
+                  className="sr-only"
+                  tabIndex={-1}
+                  onChange={(e) => {
+                    addFiles(e.target.files)
+                    e.target.value = ''
+                  }}
+                />
+                <input
+                  ref={cameraInput}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  aria-label="카메라로 사진 찍기"
                   className="sr-only"
                   tabIndex={-1}
                   onChange={(e) => {
