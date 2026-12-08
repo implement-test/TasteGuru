@@ -56,8 +56,8 @@ comparisons.get('/comparisons', async (c) => {
     .select({
       comparisonId: comparisonItem.comparisonId,
       position: comparisonItem.position,
-      storage: sql<'external' | 'r2' | null>`(select fi.storage from food_image fi where fi.food_id = ${comparisonItem.foodId} order by fi.position limit 1)`,
-      location: sql<string | null>`(select fi.location from food_image fi where fi.food_id = ${comparisonItem.foodId} order by fi.position limit 1)`,
+      storage: sql<'external' | 'r2' | null>`(select fi.storage from food_image fi where fi.food_id = "comparison_item"."food_id" order by fi.position limit 1)`,
+      location: sql<string | null>`(select fi.location from food_image fi where fi.food_id = "comparison_item"."food_id" order by fi.position limit 1)`,
     })
     .from(comparisonItem)
     .orderBy(asc(comparisonItem.comparisonId), asc(comparisonItem.position))

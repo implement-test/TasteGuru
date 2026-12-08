@@ -40,6 +40,19 @@ describe('묶음 비교', () => {
     expect(list.find((x) => x.id === id)).toMatchObject({ itemCount: 2, createdBy: { nickname: 'cmp-owner' } })
   })
 
+  it('목록의 대표 사진은 묶음에 넣은 음식의 첫 사진이다', async () => {
+    const withImg = async (name: string, url?: string) => {
+      const res = await call('/api/foods', { method: 'POST', cookie: owner, json: { kind: 'product', name, externalImages: url ? [url] : [] } })
+      return (await json<{ id: string }>(res)).id
+    }
+    const a = await withImg('사진 비교 A', 'https://example.com/cmp-a.jpg')
+    const n = await withImg('사진 비교 없음')
+    const b = await withImg('사진 비교 B', 'https://example.com/cmp-b.jpg')
+    const { id } = await createComparison(owner, { title: '사진 확인', foodIds: [b, n, a] })
+    const list = await json<ComparisonSummary[]>(await call('/api/comparisons', { cookie: owner }))
+    expect(list.find((x) => x.id === id)?.thumbnails).toEqual(['https://example.com/cmp-b.jpg', null, 'https://example.com/cmp-a.jpg'])
+  })
+
   it('음식 넣기·빼기·순서는 누구나, 제목 변경·삭제는 만든 사람·관리자', async () => {
     const a = await createFood(owner, '비교 음식 A')
     const b = await createFood(owner, '비교 음식 B')
