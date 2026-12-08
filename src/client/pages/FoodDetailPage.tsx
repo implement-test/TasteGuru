@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Camera, ImagePlus, Pencil, Star, Tags, Trash2 } from 'lucide-react'
+import { ChevronDown, Images, Pencil, Star, Tags, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { BackLink } from '@/client/components/BackLink'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { EmptyState } from '@/client/components/EmptyState'
-import { FoodImg } from '@/client/components/food/FoodImage'
+import { Gallery } from '@/client/components/food/Gallery'
 import { IntensityInput } from '@/client/components/food/IntensityInput'
 import { KindBadge } from '@/client/components/food/KindBadge'
 import { PurchaseSection } from '@/client/components/food/PurchaseSection'
@@ -13,113 +13,13 @@ import { TagChip } from '@/client/components/tag/TagChip'
 import { TagPicker } from '@/client/components/tag/TagPicker'
 import { Button } from '@/client/components/ui/button'
 import { Card, CardTitle } from '@/client/components/ui/card'
-import { api, HttpError, queryKeys, uploadImage, useFood } from '@/client/lib/api'
+import { api, HttpError, queryKeys, useFood } from '@/client/lib/api'
 import { cn } from '@/client/lib/cn'
 import { shortDate } from '@/client/lib/format'
-import { compressImage } from '@/client/lib/image'
-import { useTitleWhenScrolledPast } from '@/client/lib/nav'
-import { MAX_IMAGES, MEMO_MAX, type AttributeStat, type FoodDetail, type RatingView, type Tag, type TasteAttribute } from '@/shared/food'
-
-function Gallery({ food }: { food: FoodDetail }) {
-  const qc = useQueryClient()
-  const [index, setIndex] = useState(0)
-  const fileInput = useRef<HTMLInputElement>(null)
-  const cameraInput = useRef<HTMLInputElement>(null)
-  const images = food.images
-  const current = images[Math.min(index, Math.max(images.length - 1, 0))]
-  const refresh = () => qc.invalidateQueries({ queryKey: queryKeys.food(food.id) })
-
-  const upload = useMutation({
-    mutationFn: async (files: File[]) => {
-      for (const f of files) await uploadImage(food.id, await compressImage(f))
-    },
-    onSettled: refresh,
-  })
-  const remove = useMutation({
-    mutationFn: (imageId: string) => api<void>(`/api/foods/${food.id}/images/${imageId}`, { method: 'DELETE' }),
-    onSuccess: () => setIndex(0),
-    onSettled: refresh,
-  })
-  const makePrimary = useMutation({
-    mutationFn: (imageId: string) => api(`/api/foods/${food.id}/images/${imageId}/primary`, { method: 'POST' }),
-    onSuccess: () => setIndex(0),
-    onSettled: refresh,
-  })
-
-  return (
-    <div className="space-y-2">
-      <FoodImg src={current?.src ?? null} alt={current ? `${food.name} 사진 ${index + 1}` : ''} fit="contain" className="aspect-[4/3] w-full rounded-2xl border-2 border-line shadow-retro" />
-      <div className="flex flex-wrap items-center gap-2">
-        {images.length > 1 &&
-          images.map((img, i) => (
-            <button
-              key={img.id}
-              type="button"
-              onClick={() => setIndex(i)}
-              aria-label={`사진 ${i + 1} 보기`}
-              aria-current={i === index}
-              className={cn('size-14 overflow-hidden rounded-lg border-2', i === index ? 'border-line ring-2 ring-focus' : 'border-line/40')}
-            >
-              <FoodImg src={img.src} className="size-full" />
-            </button>
-          ))}
-        {images.length < MAX_IMAGES && (
-          <>
-            <Button size="sm" variant="secondary" onClick={() => cameraInput.current?.click()} disabled={upload.isPending}>
-              <Camera size={16} aria-hidden /> {upload.isPending ? '올리는 중…' : '카메라 촬영'}
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => fileInput.current?.click()} disabled={upload.isPending}>
-              <ImagePlus size={16} aria-hidden /> 사진 추가
-            </Button>
-          </>
-        )}
-        {food.canEdit && current && index > 0 && (
-          <Button size="sm" variant="ghost" onClick={() => makePrimary.mutate(current.id)}>
-            대표 사진으로
-          </Button>
-        )}
-        {food.canEdit && current && (
-          <Button size="sm" variant="ghost" className="text-danger" onClick={() => confirm('이 사진을 지울까요?') && remove.mutate(current.id)}>
-            <Trash2 size={16} aria-hidden /> 사진 지우기
-          </Button>
-        )}
-      </div>
-      {(upload.isError || remove.isError) && (
-        <p role="alert" className="text-sm text-danger">
-          {(upload.error ?? remove.error) instanceof Error ? (upload.error ?? remove.error)!.message : '사진을 처리하지 못했어요.'}
-        </p>
-      )}
-      <input
-        ref={fileInput}
-        type="file"
-        accept="image/*"
-        multiple
-        aria-label="사진 파일 고르기"
-        className="sr-only"
-        tabIndex={-1}
-        onChange={(e) => {
-          const files = Array.from(e.target.files ?? []).slice(0, MAX_IMAGES - images.length)
-          if (files.length) upload.mutate(files)
-          e.target.value = ''
-        }}
-      />
-      <input
-        ref={cameraInput}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        aria-label="카메라로 사진 찍기"
-        className="sr-only"
-        tabIndex={-1}
-        onChange={(e) => {
-          const files = Array.from(e.target.files ?? []).slice(0, MAX_IMAGES - images.length)
-          if (files.length) upload.mutate(files)
-          e.target.value = ''
-        }}
-      />
-    </div>
-  )
-}
+import { useHeaderActionsSlot, useTitleWhenScrolledPast } from '@/client/lib/nav'
+import { createPortal } from 'react-dom'
+import { Menu } from '@/client/components/ui/menu'
+import { MEMO_MAX, type AttributeStat, type FoodDetail, type RatingView, type Tag, type TasteAttribute } from '@/shared/food'
 
 function TagSection({ food }: { food: FoodDetail }) {
   const qc = useQueryClient()
@@ -215,6 +115,8 @@ function RatingForm({ food, attributes, onDone }: { food: FoodDetail; attributes
   const [overall, setOverall] = useState<number | null>(mine?.overall ?? null)
   const [scores, setScores] = useState<Record<string, number | null>>(() => Object.fromEntries(attributes.map((a) => [a.id, mine?.scores[a.id] ?? null])))
   const [memo, setMemo] = useState(mine?.memo ?? '')
+  const [intensityOpen, setIntensityOpen] = useState(false)
+  const givenCount = attributes.filter((a) => scores[a.id] != null).length
   const save = useMutation({
     mutationFn: () => api(`/api/foods/${food.id}/rating`, { method: 'PUT', body: JSON.stringify({ overall, scores, memo }) }),
     onSuccess: () => {
@@ -240,15 +142,42 @@ function RatingForm({ food, attributes, onDone }: { food: FoodDetail; attributes
     if (overall) save.mutate()
   }
   return (
-    <form onSubmit={onSubmit} className="space-y-5">
+    <form onSubmit={onSubmit} className="space-y-4">
       <StarInput value={overall} onChange={setOverall} />
-      <div className="space-y-4">
-        <p className="font-semibold">
-          맛 강도 <span className="font-normal text-muted">(아는 항목만 골라도 돼요)</span>
-        </p>
-        {attributes.map((a) => (
-          <IntensityInput key={a.id} attribute={a} value={scores[a.id] ?? null} onChange={(v) => setScores((s) => ({ ...s, [a.id]: v }))} />
-        ))}
+      {/* 맛 강도는 선택이라 접어 두고, 매긴 값은 접힌 상태에서도 요약해 보여 준다 */}
+      <div className="rounded-xl border-2 border-line/30">
+        <button
+          type="button"
+          aria-expanded={intensityOpen}
+          aria-controls="intensity-fields"
+          onClick={() => setIntensityOpen((o) => !o)}
+          className="flex min-h-12 w-full items-center gap-2 px-3 text-left"
+        >
+          <span className="font-semibold">맛 강도</span>
+          <span className="text-sm text-muted">
+            (선택) · {givenCount}/{attributes.length} 매김
+          </span>
+          <ChevronDown size={20} aria-hidden className={cn('ml-auto shrink-0 transition-transform', intensityOpen && 'rotate-180')} />
+        </button>
+        {!intensityOpen && givenCount > 0 && (
+          <p className="flex flex-wrap gap-1.5 px-3 pb-3 text-sm">
+            {attributes
+              .filter((a) => scores[a.id] != null)
+              .map((a) => (
+                <span key={a.id} className="rounded-full bg-surface-2 px-2 py-0.5">
+                  <span aria-hidden>{a.emoji}</span> {a.name} {scores[a.id]}
+                </span>
+              ))}
+          </p>
+        )}
+        {intensityOpen && (
+          <div id="intensity-fields" className="space-y-4 px-3 pb-4">
+            <p className="text-sm text-muted">아는 항목만 골라도 돼요.</p>
+            {attributes.map((a) => (
+              <IntensityInput key={a.id} attribute={a} value={scores[a.id] ?? null} onChange={(v) => setScores((s) => ({ ...s, [a.id]: v }))} />
+            ))}
+          </div>
+        )}
       </div>
       <div className="space-y-1">
         <label htmlFor="memo" className="block font-semibold">
@@ -338,6 +267,9 @@ export function FoodDetailPage() {
   const [editing, setEditing] = useState(params.get('rate') === '1')
   const ratingRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const groupRef = useRef<HTMLDivElement>(null)
+  const [viewer, setViewer] = useState<number | null>(null)
+  const headerSlot = useHeaderActionsSlot()
   useTitleWhenScrolledPast(titleRef, data?.food.name)
   const navState = location.state as { uploadFailed?: number; comparison?: { id: string; title: string } } | null
   const uploadFailed = navState?.uploadFailed ?? 0
@@ -374,12 +306,26 @@ export function FoodDetailPage() {
   }
 
   const { food, attributes } = data
+  const askRemove = () => confirm(`‘${food.name}’을(를) 지울까요? 모든 평가와 사진도 함께 지워져요.`) && remove.mutate()
   const others = food.ratings.filter((r) => r.userId !== food.myRating?.userId)
   const showForm = editing || !food.myRating
 
   return (
     <article className="space-y-6">
       <BackLink fallback="/" label="목록" />
+      {/* 휴대폰: 관리용 동작은 상단 바 '⋯' 메뉴에 */}
+      {headerSlot &&
+        createPortal(
+          <Menu
+            label="음식 메뉴"
+            items={[
+              ...(food.canEdit ? [{ label: '정보 수정', icon: Pencil, to: `/foods/${food.id}/edit` }] : []),
+              ...(food.images.length ? [{ label: food.canEdit ? '사진 크게 보기·관리' : '사진 크게 보기', icon: Images, onSelect: () => setViewer(0) }] : []),
+              ...(food.canEdit ? [{ label: '음식 삭제', icon: Trash2, danger: true, disabled: remove.isPending, onSelect: askRemove }] : []),
+            ]}
+          />,
+          headerSlot,
+        )}
 
       {fromComparison && (
         <p role="status" className="rounded-xl border-2 border-line bg-lavender p-3 text-sm">
@@ -393,11 +339,22 @@ export function FoodDetailPage() {
       )}
 
       <div className="grid gap-6 md:grid-cols-2">
-        <Gallery food={food} />
+        <Gallery food={food} viewer={viewer} setViewer={setViewer} />
         <div className="space-y-3">
           <KindBadge kind={food.kind} />
           <h1 ref={titleRef} className="text-2xl leading-tight">{food.name}</h1>
           {(food.brand || food.storeName) && <p className="text-lg text-muted">{food.brand ?? food.storeName}</p>}
+          <button
+            type="button"
+            onClick={() => groupRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl text-left"
+            aria-label={`그룹 평가 보기: ${food.avgOverall != null ? `평균 ${food.avgOverall}점, ${food.ratingCount}명` : '아직 평가 없음'}${food.myRating ? `, 내 점수 ${food.myRating.overall}점` : ''}`}
+          >
+            <Stars value={food.avgOverall} size={20} />
+            <span className="font-semibold">{food.avgOverall ?? '평가 없음'}</span>
+            {food.ratingCount > 0 && <span className="text-muted">({food.ratingCount}명)</span>}
+            {food.myRating && <span className="text-muted">· 나 {food.myRating.overall}</span>}
+          </button>
           {!food.myRating && (
             <Button className="w-full sm:w-auto" onClick={() => ratingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
               <Star size={18} aria-hidden /> 평가하기
@@ -425,7 +382,7 @@ export function FoodDetailPage() {
             </div>
           </dl>
           {food.canEdit && (
-            <div className="flex gap-2 pt-2">
+            <div className="hidden gap-2 pt-2 md:flex">
               <Button size="sm" variant="secondary" asChild>
                 <Link to={`/foods/${food.id}/edit`}>
                   <Pencil size={16} aria-hidden /> 정보 수정
@@ -435,7 +392,7 @@ export function FoodDetailPage() {
                 size="sm"
                 variant="danger"
                 disabled={remove.isPending}
-                onClick={() => confirm(`‘${food.name}’을(를) 지울까요? 모든 평가와 사진도 함께 지워져요.`) && remove.mutate()}
+                onClick={askRemove}
               >
                 <Trash2 size={16} aria-hidden /> 삭제
               </Button>
@@ -444,7 +401,7 @@ export function FoodDetailPage() {
         </div>
       </div>
 
-      <Card>
+      <Card ref={groupRef} className="scroll-mt-20">
         <CardTitle>그룹 평가</CardTitle>
         <div className={cn('flex items-center gap-3', food.ratingCount > 0 && 'mb-5')}>
           <span className="font-pixel text-4xl font-bold">{food.avgOverall ?? '–'}</span>
