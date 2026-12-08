@@ -47,7 +47,7 @@ function Gallery({ food }: { food: FoodDetail }) {
 
   return (
     <div className="space-y-2">
-      <FoodImg src={current?.src ?? null} alt={current ? `${food.name} 사진 ${index + 1}` : ''} className="aspect-[4/3] w-full rounded-2xl border-2 border-line shadow-retro" />
+      <FoodImg src={current?.src ?? null} alt={current ? `${food.name} 사진 ${index + 1}` : ''} fit="contain" className="aspect-[4/3] w-full rounded-2xl border-2 border-line shadow-retro" />
       <div className="flex flex-wrap items-center gap-2">
         {images.length > 1 &&
           images.map((img, i) => (
