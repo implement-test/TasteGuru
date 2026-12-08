@@ -23,9 +23,42 @@ import {
   type TasteAttribute,
 } from '../../shared/food'
 import { displayName, fail, isAdmin, type AppEnv, type SessionUser } from '../app'
+import { cutoutBackground, fetchImageBytes } from '../cutout'
 import { getDb, schema, type Db } from '../db'
 
 const { food, foodImage, foodPurchase, foodTag, rating, ratingScore, tag, tasteAttribute, user } = schema
+
+/** 올린 사진을 R2에 저장하고 키를 돌려준다. 배경을 지울 수 있으면 투명 PNG로, 아니면 원본 그대로 */
+const cutoutImages = (env: Env) => (env.DISABLE_IMAGE_CUTOUT === '1' ? undefined : env.IMAGES)
+
+async function storeImage(env: Env, foodId: string, imageId: string, bytes: ArrayBuffer, type: string): Promise<string> {
+  const cut = await cutoutBackground(cutoutImages(env), bytes)
+  const [body, contentType] = cut ? [cut, 'image/png'] : [bytes, type]
+  const ext = contentType === 'image/png' ? 'png' : contentType === 'image/jpeg' ? 'jpg' : 'webp'
+  const key = `foods/${foodId}/${imageId}.${ext}`
+  await env.MEDIA.put(key, body, { httpMetadata: { contentType } })
+  return key
+}
+
+/** 외부 사진 주소를 받아 배경을 지운 PNG로 R2에 저장. 받지 못하거나 배경을 못 지우면 null (주소 그대로 쓴다) */
+async function storeExternalCutout(env: Env, foodId: string, imageId: string, url: string): Promise<string | null> {
+  const images = cutoutImages(env)
+  if (!images) return null
+  const bytes = await fetchImageBytes(url)
+  if (!bytes) return null
+  const cut = await cutoutBackground(images, bytes)
+  if (!cut) return null
+  const key = `foods/${foodId}/${imageId}.png`
+  await env.MEDIA.put(key, cut, { httpMetadata: { contentType: 'image/png' } })
+  return key
+}
+
+/** 외부 사진 하나를 저장할 행. 배경을 지웠으면 R2, 아니면 외부 주소 */
+async function externalImageRow(env: Env, foodId: string, url: string) {
+  const id = crypto.randomUUID()
+  const key = await storeExternalCutout(env, foodId, id, url)
+  return key ? { id, storage: 'r2' as const, location: key } : { id, storage: 'external' as const, location: url }
+}
 
 export const imageSrc = (img: { storage: 'external' | 'r2'; location: string }) =>
   img.storage === 'r2' ? `/api/images/${img.location}` : img.location
@@ -224,7 +257,8 @@ foods.post('/foods', async (c) => {
   const v = parsed.value
   const id = crypto.randomUUID()
   const now = new Date()
-  const images = (v.externalImages ?? []).slice(0, MAX_IMAGES)
+  // 외부 사진은 배경을 지워 R2에 저장해 둔다 (여러 장을 한꺼번에)
+  const images = await Promise.all((v.externalImages ?? []).slice(0, MAX_IMAGES).map((url) => externalImageRow(c.env, id, url)))
   const tagIds = await existingTagIds(db, v.tagIds ?? [])
   await db.batch([
     db.insert(food).values({
@@ -242,9 +276,7 @@ foods.post('/foods', async (c) => {
       createdAt: now,
       updatedAt: now,
     }),
-    ...images.map((location, i) =>
-      db.insert(foodImage).values({ id: crypto.randomUUID(), foodId: id, storage: 'external', location, position: i, createdBy: me.id, createdAt: now }),
-    ),
+    ...images.map((img, i) => db.insert(foodImage).values({ ...img, foodId: id, position: i, createdBy: me.id, createdAt: now })),
     ...tagIds.map((tagId) => db.insert(foodTag).values({ foodId: id, tagId })),
   ])
   return c.json({ id }, 201)
@@ -526,8 +558,9 @@ foods.post('/foods/:id/images', async (c) => {
     const body = await c.req.json<{ url?: unknown }>().catch(() => ({}) as { url?: unknown })
     const url = typeof body.url === 'string' ? body.url : ''
     if (!/^https?:\/\//.test(url) || url.length > 2000) return fail(c, 400, 'invalid_image_url', '사진 주소가 올바르지 않아요.')
-    await db.insert(foodImage).values({ id, foodId: f.id, storage: 'external', location: url, position: await nextPosition(db, f.id), createdBy: me.id, createdAt: now })
-    return c.json({ id, src: url, storage: 'external' } satisfies FoodImage, 201)
+    const img = await externalImageRow(c.env, f.id, url)
+    await db.insert(foodImage).values({ ...img, foodId: f.id, position: await nextPosition(db, f.id), createdBy: me.id, createdAt: now })
+    return c.json({ id: img.id, src: imageSrc(img), storage: img.storage } satisfies FoodImage, 201)
   }
 
   if (!(UPLOAD_TYPES as readonly string[]).includes(type)) return fail(c, 415, 'unsupported_image', 'JPG·PNG·WebP 사진만 올릴 수 있어요.')
@@ -536,9 +569,7 @@ foods.post('/foods/:id/images', async (c) => {
   const body = await c.req.arrayBuffer()
   if (body.byteLength === 0) return fail(c, 400, 'empty_image', '사진 파일이 비어 있어요.')
   if (body.byteLength > UPLOAD_MAX_BYTES) return fail(c, 413, 'image_too_large', '사진이 너무 커요. 3MB 이하로 올려 주세요.')
-  const ext = type === 'image/png' ? 'png' : type === 'image/jpeg' ? 'jpg' : 'webp'
-  const key = `foods/${f.id}/${id}.${ext}`
-  await c.env.MEDIA.put(key, body, { httpMetadata: { contentType: type } })
+  const key = await storeImage(c.env, f.id, id, body, type)
   await db.insert(foodImage).values({ id, foodId: f.id, storage: 'r2', location: key, position: await nextPosition(db, f.id), createdBy: me.id, createdAt: now })
   return c.json({ id, src: imageSrc({ storage: 'r2', location: key }), storage: 'r2' } satisfies FoodImage, 201)
 })

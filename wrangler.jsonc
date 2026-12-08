@@ -26,5 +26,7 @@
   ],
   // 주간 자동 백업: 매주 월요일 03:17 (한국 시간) = 일요일 18:17 UTC. 요일은 SUN-SAT로 쓴다 (0은 Cloudflare가 거부)
   "triggers": { "crons": ["17 18 * * SUN"] },
-  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "tasteguru-media" }]
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "tasteguru-media" }],
+  // 사진 배경 지우기 (Cloudflare Images, 무료 플랜 월 5,000건)
+  "images": { "binding": "IMAGES" }
 }
