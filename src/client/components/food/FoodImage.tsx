@@ -14,11 +14,14 @@ export function FoodImg({
   alt = '',
   className,
   fit = 'cover',
+  backdrop = true,
 }: {
   src: string | null
   alt?: string
   className?: string
   fit?: 'cover' | 'contain'
+  /** contain일 때 남는 자리를 흐린 사진으로 채울지 (크게 보기 화면에서는 끈다) */
+  backdrop?: boolean
 }) {
   // src가 바뀌면 처음 주소부터 다시 시도
   const [failed, setFailed] = useState<{ src: string | null; count: number }>({ src, count: 0 })
@@ -42,8 +45,8 @@ export function FoodImg({
   }
   if (fit === 'contain') {
     return (
-      <div className={cn('relative overflow-hidden bg-surface-2', className)}>
-        <img src={current} alt="" aria-hidden loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 size-full scale-110 object-cover opacity-60 blur-xl" />
+      <div className={cn('relative overflow-hidden', backdrop && 'bg-surface-2', className)}>
+        {backdrop && <img src={current} alt="" aria-hidden loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 size-full scale-110 object-cover opacity-60 blur-xl" />}
         <img src={current} alt={alt} loading="lazy" referrerPolicy="no-referrer" onError={onError} className="relative size-full object-contain" />
       </div>
     )

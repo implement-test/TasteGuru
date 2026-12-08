@@ -1,4 +1,5 @@
-import { useId } from 'react'
+import { Info } from 'lucide-react'
+import { useId, useState } from 'react'
 import { cn } from '@/client/lib/cn'
 import type { TasteAttribute } from '@/shared/food'
 
@@ -8,13 +9,27 @@ const LEVELS = [null, 0, 1, 2, 3, 4, 5] as const
 export function IntensityInput({ attribute, value, onChange }: { attribute: TasteAttribute; value: number | null; onChange: (v: number | null) => void }) {
   const name = useId()
   const guideId = `${name}-guide`
+  // '0 … · 5 …'처럼 뻔한 설명은 ⓘ를 눌러야 보이고, 매운맛처럼 기준이 특이한 설명은 늘 보인다
+  const plainGuide = !!attribute.guide?.startsWith('0 ')
+  const [showGuide, setShowGuide] = useState(false)
   return (
-    <fieldset aria-describedby={attribute.guide ? guideId : undefined}>
-      <legend className="flex items-baseline gap-2 font-semibold">
+    <fieldset aria-describedby={attribute.guide && (!plainGuide || showGuide) ? guideId : undefined}>
+      <legend className="mb-1.5 flex w-full items-center gap-2 font-semibold">
         <span aria-hidden>{attribute.emoji}</span>
         {attribute.name}
+        {attribute.guide && plainGuide && (
+          <button
+            type="button"
+            onClick={() => setShowGuide((v) => !v)}
+            aria-expanded={showGuide}
+            aria-label={`${attribute.name} 기준 ${showGuide ? '숨기기' : '보기'}`}
+            className="-my-2 ml-auto flex size-10 items-center justify-center rounded-full font-normal text-muted"
+          >
+            <Info size={18} aria-hidden />
+          </button>
+        )}
       </legend>
-      {attribute.guide && (
+      {attribute.guide && (!plainGuide || showGuide) && (
         <p id={guideId} className="mb-1.5 text-[max(0.8125rem,13px)] leading-snug text-muted">
           {attribute.guide}
         </p>
