@@ -348,7 +348,7 @@ foods.patch('/foods/:id', async (c) => {
   const { externalImages: _ignored, tagIds: _tags, ...v } = parsed.value
   const kind = v.kind ?? f.kind
   const storeName = v.storeName !== undefined ? v.storeName : f.storeName
-  if (kind === 'delivery' && !storeName) return fail(c, 400, 'invalid_food', '배달 메뉴는 가게 이름을 입력해 주세요.')
+  if (kind === 'delivery' && !storeName) return fail(c, 400, 'invalid_food', '배달/외식은 가게 이름을 입력해 주세요.')
   await db
     .update(food)
     .set({ ...v, ...(kind === 'delivery' ? { brand: null, distributor: null, manufacturer: null } : {}), updatedAt: new Date() })

@@ -186,26 +186,29 @@ function TagRow({ tag }: { tag: TagItem }) {
   }
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1 py-3">
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-        <Link to={`/?tag=${tag.id}`} className="inline-flex max-w-full no-underline">
+      <span className="flex min-w-0 flex-1 items-center gap-x-2">
+        <Link to={`/?tag=${tag.id}`} className="inline-flex min-w-0 no-underline">
           <TagChip tag={tag} className="text-sm" />
         </Link>
-        <span className="text-sm whitespace-nowrap text-muted">음식 {tag.foodCount}개</span>
+        <span className="shrink-0 text-sm whitespace-nowrap text-muted" aria-label={`음식 ${tag.foodCount}개`}>
+          {tag.foodCount}개
+        </span>
       </span>
       {tag.canEdit && (
-        <span className="ml-auto flex shrink-0 gap-1">
-          <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`${tag.name} 태그 고치기`}>
-            <Pencil size={16} aria-hidden /> 고치기
+        <span className="ml-auto flex shrink-0 gap-0.5">
+          <Button size="sm" variant="ghost" className="px-2.5" title="고치기" onClick={() => setEditing(true)} aria-label={`${tag.name} 태그 고치기`}>
+            <Pencil size={18} aria-hidden />
           </Button>
           <Button
             size="sm"
             variant="ghost"
-            className="text-danger"
+            className="px-2.5 text-danger"
+            title="지우기"
             disabled={remove.isPending}
             onClick={() => confirm(tag.foodCount ? `‘${tag.name}’ 태그를 지울까요? 음식 ${tag.foodCount}개에서도 빠져요.` : `‘${tag.name}’ 태그를 지울까요?`) && remove.mutate()}
             aria-label={`${tag.name} 태그 지우기`}
           >
-            <Trash2 size={16} aria-hidden /> 지우기
+            <Trash2 size={18} aria-hidden />
           </Button>
         </span>
       )}
