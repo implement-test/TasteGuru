@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { cn } from '@/client/lib/cn'
+import { isCutoutImage } from '@/client/lib/image'
 import { imageCandidates } from '@/shared/image'
 
 /**
  * 음식 사진. 쇼핑몰 사진이 열리지 않으면 같은 사진의 다른 주소(네이버 pstatic)를 시도하고,
  * 그래도 깨지면 기본 그림으로 바꾼다.
- * fit='contain'이면 사진 전체가 잘리지 않게 축소하고, 남는 자리는 같은 사진을 흐리게 깔아 채운다
+ * fit='contain'이면 사진 전체가 잘리지 않게 축소하고, 남는 자리는 같은 사진을 흐리게 깔아 채운다.
+ * 배경을 지운 사진(투명 PNG)은 어디서든 자르지 않고 은은한 바탕 위에 여백을 두고 보여 준다
  */
 export function FoodImg({
   src,
@@ -31,6 +33,13 @@ export function FoodImg({
     )
   }
   const onError = () => setFailed({ src, count: count + 1 })
+  if (isCutoutImage(current)) {
+    return (
+      <div className={cn('overflow-hidden bg-surface-2', className)}>
+        <img src={current} alt={alt} loading="lazy" onError={onError} className="size-full object-contain p-[6%]" />
+      </div>
+    )
+  }
   if (fit === 'contain') {
     return (
       <div className={cn('relative overflow-hidden bg-surface-2', className)}>

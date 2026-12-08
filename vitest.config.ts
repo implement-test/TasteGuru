@@ -14,6 +14,8 @@ export default defineConfig(async () => {
             BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret-1234',
             ADMIN_EMAIL: 'admin@test.local',
             ENABLE_TEST_EMAIL_AUTH: '1',
+            // 테스트에서는 외부 사진을 받아 오거나 배경을 지우지 않는다 (로컬 Images는 배경 지우기를 지원하지 않음)
+            DISABLE_IMAGE_CUTOUT: '1',
           },
         },
       }),
