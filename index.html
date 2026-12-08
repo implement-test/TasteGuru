@@ -43,7 +43,8 @@
         var t = localStorage.getItem('tg-theme')
         var f = localStorage.getItem('tg-font-size')
         if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t
-        if (f === 'sm' || f === 'lg' || f === 'xl') document.documentElement.dataset.fontSize = f
+        f = { sm: '1', lg: '4', xl: '5' }[f] || f
+        if (f === '1' || f === '2' || f === '4' || f === '5') document.documentElement.dataset.fontSize = f
       } catch (e) {}
     </script>
   </head>

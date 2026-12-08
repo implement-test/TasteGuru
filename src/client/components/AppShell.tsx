@@ -29,8 +29,9 @@ function MobileHeader() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-10 flex min-h-14 items-center gap-1 border-b-2 border-line bg-surface-2/95 px-2 py-1 backdrop-blur transition-transform duration-200 md:hidden',
+        'sticky top-0 z-10 flex min-h-12 items-center gap-1 border-b-2 border-line bg-surface-2/95 px-2 py-1 backdrop-blur transition-transform duration-200 md:hidden',
         hidden && '-translate-y-full',
+        !handle && 'justify-center',
       )}
     >
       {handle ? (
@@ -41,8 +42,8 @@ function MobileHeader() {
           <p className="min-w-0 truncate font-pixel text-lg font-bold">{handle.title}</p>
         </>
       ) : (
-        <NavLink to="/" className="flex px-2 no-underline" aria-label="TasteGuru 홈">
-          <Logo className="text-lg" imgClassName="h-12" />
+        <NavLink to="/" className="flex px-2 py-2 font-pixel text-lg leading-none font-bold text-ink no-underline">
+          TasteGuru
         </NavLink>
       )}
     </header>
@@ -52,7 +53,7 @@ function MobileHeader() {
 function PullIndicator({ pull, refreshing, ready }: { pull: number; refreshing: boolean; ready: boolean }) {
   if (!pull && !refreshing) return null
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-16 z-20 flex justify-center md:hidden" style={{ transform: `translateY(${refreshing ? 0 : pull - 40}px)` }} role="status">
+    <div className="pointer-events-none fixed inset-x-0 top-14 z-20 flex justify-center md:hidden" style={{ transform: `translateY(${refreshing ? 0 : pull - 40}px)` }} role="status">
       <span className="flex items-center gap-1.5 rounded-full border-2 border-line bg-surface px-3 py-1 text-sm shadow-retro-sm">
         <RefreshCw size={16} aria-hidden className={cn(refreshing && 'animate-spin', !refreshing && ready && 'rotate-180', 'transition-transform')} />
         {refreshing ? '새로 불러오는 중…' : ready ? '놓으면 새로고침' : '당겨서 새로고침'}
