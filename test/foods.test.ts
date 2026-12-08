@@ -31,7 +31,7 @@ describe('음식 등록', () => {
     expect(attrs.map((a) => a.id)).toEqual(['sweet', 'salty', 'spicy', 'sour', 'bitter', 'umami', 'greasy', 'texture'])
   })
 
-  it('입력 검증: 이름 필수, 배달 메뉴는 가게 이름 필수, 가격·링크 형식', async () => {
+  it('입력 검증: 이름 필수, 배달/외식은 가게 이름 필수, 가격·링크 형식', async () => {
     expect((await createFood(member, { kind: 'product', name: ' ' })).res.status).toBe(400)
     expect((await createFood(member, { kind: 'delivery', name: '김치찌개' })).res.status).toBe(400)
     expect((await createFood(member, { kind: 'product', name: '만두', price: -1 })).res.status).toBe(400)
@@ -56,7 +56,7 @@ describe('음식 등록', () => {
     expect(food.createdBy?.nickname).toBe('member')
   })
 
-  it('배달 메뉴는 브랜드 없이 가게 이름으로 저장', async () => {
+  it('배달/외식은 브랜드 없이 가게 이름으로 저장', async () => {
     const { id } = await createFood(member, { kind: 'delivery', name: '김치찌개', storeName: '엄마손 식당', brand: '무시됨' })
     const { food } = await detail(member, id)
     expect(food).toMatchObject({ kind: 'delivery', storeName: '엄마손 식당', brand: null })

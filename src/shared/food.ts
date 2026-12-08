@@ -5,7 +5,7 @@ export type FoodSource = 'manual' | 'url' | 'api'
 export const FOOD_KIND_LABEL: Record<FoodKind, string> = {
   product: '완제품',
   meal_kit: '밀키트',
-  delivery: '배달 메뉴',
+  delivery: '배달/외식',
 }
 
 export const MAX_IMAGES = 5
@@ -255,7 +255,7 @@ export function validateFoodInput(raw: unknown, partial = false): Validated<Part
     out.tagIds = ids
   }
   const kind = out.kind
-  if (!partial && kind === 'delivery' && !out.storeName) return { ok: false, message: '배달 메뉴는 가게 이름을 입력해 주세요.' }
+  if (!partial && kind === 'delivery' && !out.storeName) return { ok: false, message: '배달/외식은 가게 이름을 입력해 주세요.' }
   return { ok: true, value: out }
 }
 

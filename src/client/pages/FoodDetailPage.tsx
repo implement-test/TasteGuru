@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Camera, Pencil, Star, Tags, Trash2 } from 'lucide-react'
+import { Camera, ImagePlus, Pencil, Star, Tags, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { BackLink } from '@/client/components/BackLink'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -23,6 +23,7 @@ function Gallery({ food }: { food: FoodDetail }) {
   const qc = useQueryClient()
   const [index, setIndex] = useState(0)
   const fileInput = useRef<HTMLInputElement>(null)
+  const cameraInput = useRef<HTMLInputElement>(null)
   const images = food.images
   const current = images[Math.min(index, Math.max(images.length - 1, 0))]
   const refresh = () => qc.invalidateQueries({ queryKey: queryKeys.food(food.id) })
@@ -62,9 +63,14 @@ function Gallery({ food }: { food: FoodDetail }) {
             </button>
           ))}
         {images.length < MAX_IMAGES && (
-          <Button size="sm" variant="secondary" onClick={() => fileInput.current?.click()} disabled={upload.isPending}>
-            <Camera size={16} aria-hidden /> {upload.isPending ? '올리는 중…' : '사진 추가'}
-          </Button>
+          <>
+            <Button size="sm" variant="secondary" onClick={() => cameraInput.current?.click()} disabled={upload.isPending}>
+              <Camera size={16} aria-hidden /> {upload.isPending ? '올리는 중…' : '카메라 촬영'}
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => fileInput.current?.click()} disabled={upload.isPending}>
+              <ImagePlus size={16} aria-hidden /> 사진 추가
+            </Button>
+          </>
         )}
         {food.canEdit && current && index > 0 && (
           <Button size="sm" variant="ghost" onClick={() => makePrimary.mutate(current.id)}>
@@ -88,6 +94,20 @@ function Gallery({ food }: { food: FoodDetail }) {
         accept="image/*"
         multiple
         aria-label="사진 파일 고르기"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []).slice(0, MAX_IMAGES - images.length)
+          if (files.length) upload.mutate(files)
+          e.target.value = ''
+        }}
+      />
+      <input
+        ref={cameraInput}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        aria-label="카메라로 사진 찍기"
         className="sr-only"
         tabIndex={-1}
         onChange={(e) => {
