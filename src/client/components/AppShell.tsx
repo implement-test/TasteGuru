@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Columns3, Home, PlusCircle, RefreshCw, Settings, Star, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Columns3, Home, Plus, PlusCircle, RefreshCw, Settings, Star, type LucideIcon } from 'lucide-react'
 import { NavLink, Outlet, ScrollRestoration } from 'react-router'
 import { cn } from '@/client/lib/cn'
 import { HEADER_ACTIONS_ID, useGoBack, useRouteHandle, useScrolledTitle, useScrollingDown, useTyping } from '@/client/lib/nav'
@@ -22,6 +22,10 @@ const NAV: NavItem[] = [
   { to: '/my-ratings', label: '내 평가', icon: Star },
   { to: '/settings', label: '설정', icon: Settings },
 ]
+
+// 휴대폰 하단 탭: 가장 자주 쓰는 '음식 추가'를 가운데에
+const ADD_PATH = '/foods/new'
+const MOBILE_NAV: NavItem[] = [NAV[0], NAV[2], NAV[1], NAV[3], NAV[4]]
 
 function MobileHeader() {
   const handle = useRouteHandle()
@@ -116,7 +120,7 @@ export function AppShell() {
         <Outlet />
       </main>
 
-      {/* 모바일: 하단 탭바. 키보드가 올라와 있는 동안은 입력칸을 가리지 않게 숨긴다 */}
+      {/* 모바일: 하단 탭바. '음식 추가'는 가운데 큰 버튼. 키보드가 올라와 있는 동안은 입력칸을 가리지 않게 숨긴다 */}
       <nav
         aria-label="주 메뉴"
         className={cn(
@@ -124,28 +128,41 @@ export function AppShell() {
           typing && 'hidden',
         )}
       >
-        {NAV.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            className={({ isActive }) =>
-              cn(
-                'flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-xs leading-tight font-medium break-keep text-ink no-underline',
-                isActive && 'font-bold',
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <span className={cn('rounded-full border-2 px-3 py-0.5', isActive ? 'border-line bg-primary' : 'border-transparent')}>
-                  <item.icon size={20} aria-hidden />
-                </span>
-                {item.label}
-              </>
-            )}
-          </NavLink>
-        ))}
+        {MOBILE_NAV.map((item) =>
+          item.to === ADD_PATH ? (
+            <NavLink key={item.to} to={item.to} className="flex min-h-14 flex-col items-center justify-end gap-0.5 pb-1 text-center text-xs leading-tight font-bold text-ink no-underline">
+              {({ isActive }) => (
+                <>
+                  <span className={cn('-mt-5 flex size-13 items-center justify-center rounded-full border-2 border-line shadow-retro-sm', isActive ? 'bg-accent text-surface' : 'bg-primary')}>
+                    <Plus size={28} strokeWidth={2.5} aria-hidden />
+                  </span>
+                  {item.label}
+                </>
+              )}
+            </NavLink>
+          ) : (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                cn(
+                  'flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-xs leading-tight font-medium break-keep text-ink no-underline',
+                  isActive && 'font-bold',
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <span className={cn('rounded-full border-2 px-3 py-0.5', isActive ? 'border-line bg-primary' : 'border-transparent')}>
+                    <item.icon size={20} aria-hidden />
+                  </span>
+                  {item.label}
+                </>
+              )}
+            </NavLink>
+          ),
+        )}
       </nav>
     </div>
   )

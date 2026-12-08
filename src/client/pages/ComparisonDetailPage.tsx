@@ -11,9 +11,11 @@ import { Stars } from '@/client/components/food/Stars'
 import { Button } from '@/client/components/ui/button'
 import { Card, CardTitle } from '@/client/components/ui/card'
 import { Input } from '@/client/components/ui/input'
-import { Segmented } from '@/client/components/ui/segmented'
 import { api, HttpError, queryKeys, useComparison, useFoods } from '@/client/lib/api'
-import { useTitleWhenScrolledPast } from '@/client/lib/nav'
+import { useHeaderActionsSlot, useTitleWhenScrolledPast } from '@/client/lib/nav'
+import { cn } from '@/client/lib/cn'
+import { createPortal } from 'react-dom'
+import { Menu } from '@/client/components/ui/menu'
 import { shortDate } from '@/client/lib/format'
 import { COMPARISON_DESC_MAX, COMPARISON_TITLE_MAX, MAX_COMPARISON_ITEMS, type ComparisonDetail, type ComparisonFood } from '@/shared/comparison'
 import type { TasteAttribute } from '@/shared/food'
@@ -252,9 +254,10 @@ function CompareTable({ data, mode }: { data: Data; mode: Mode }) {
             </tr>
             {attributes.map((a) => (
               <tr key={a.id} className="border-b-2 border-line/15 last:border-b-0">
-                <th scope="row" className="sticky left-0 z-[1] bg-surface p-2 text-left font-medium">
-                  <span className="flex flex-col items-start leading-tight md:flex-row md:items-center md:gap-1 md:whitespace-nowrap">
-                    <span aria-hidden>{a.emoji}</span> {a.name}
+                <th scope="row" className="sticky left-0 z-[1] bg-surface px-2 py-1.5 text-left font-medium">
+                  <span className="flex items-center gap-1 whitespace-nowrap">
+                    <span aria-hidden>{a.emoji}</span>
+                    {a.name}
                   </span>
                 </th>
                 {items.map((f) => {
@@ -262,7 +265,7 @@ function CompareTable({ data, mode }: { data: Data; mode: Mode }) {
                   const mine = f.myRating?.scores[a.id] ?? null
                   const value = mode === 'avg' ? (stat?.avg ?? null) : mine
                   return (
-                    <td key={f.id} className="border-l-2 border-line/15 p-2" style={heat(value)}>
+                    <td key={f.id} className="border-l-2 border-line/15 px-2 py-1.5" style={heat(value)}>
                       {mode === 'avg' ? (
                         value == null ? (
                           <span className="text-muted">–</span>
@@ -392,6 +395,7 @@ export function ComparisonDetailPage() {
   const [mode, setMode] = useState<Mode>('avg')
   const [editing, setEditing] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const headerSlot = useHeaderActionsSlot()
   useTitleWhenScrolledPast(titleRef, data?.comparison.title)
   const remove = useMutation({
     mutationFn: () => api<void>(`/api/comparisons/${id}`, { method: 'DELETE' }),
@@ -412,10 +416,24 @@ export function ComparisonDetailPage() {
     )
   }
   const c = data.comparison
+  const askRemove = async () => (await askConfirm({ title: `‘${c.title}’ 묶음을 지울까요?`, message: '음식과 평가는 그대로 남아요.' })) && remove.mutate()
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <BackLink fallback="/compare" label="묶음 목록" />
+      {/* 휴대폰: 제목 수정·삭제는 상단 바 '⋯' 메뉴에 */}
+      {headerSlot &&
+        c.canEdit &&
+        createPortal(
+          <Menu
+            label="묶음 메뉴"
+            items={[
+              { label: '제목 수정', icon: Pencil, onSelect: () => setEditing(true) },
+              { label: '묶음 삭제', icon: Trash2, danger: true, disabled: remove.isPending, onSelect: askRemove },
+            ]}
+          />,
+          headerSlot,
+        )}
 
       {editing ? (
         <Card>
@@ -429,11 +447,11 @@ export function ComparisonDetailPage() {
             {c.createdBy?.nickname ?? '알 수 없음'} · {shortDate(c.updatedAt)}
           </p>
           {c.canEdit && (
-            <div className="flex gap-2 pt-1">
+            <div className="hidden gap-2 pt-1 md:flex">
               <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
                 <Pencil size={16} aria-hidden /> 제목 수정
               </Button>
-              <Button size="sm" variant="danger" disabled={remove.isPending} onClick={async () => (await askConfirm({ title: `‘${c.title}’ 묶음을 지울까요?`, message: '음식과 평가는 그대로 남아요.' })) && remove.mutate()}>
+              <Button size="sm" variant="danger" disabled={remove.isPending} onClick={askRemove}>
                 <Trash2 size={16} aria-hidden /> 삭제
               </Button>
             </div>
@@ -443,15 +461,24 @@ export function ComparisonDetailPage() {
 
       {c.items.length ? (
         <>
-          <Segmented
-            legend="보기"
-            value={mode}
-            options={[
-              { value: 'avg', label: '그룹 평균' },
-              { value: 'mine', label: '내 점수 (고치기)' },
-            ]}
-            onChange={setMode}
-          />
+          <div role="group" aria-label="보기" className="flex items-center gap-1.5">
+            {(
+              [
+                ['avg', '그룹 평균'],
+                ['mine', '내 점수 (고치기)'],
+              ] as const
+            ).map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={mode === v}
+                onClick={() => setMode(v)}
+                className={cn('min-h-10 rounded-full border-2 border-line px-3 text-sm font-medium', mode === v ? 'bg-primary shadow-retro-sm' : 'bg-surface')}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <CompareTable data={data} mode={mode} />
         </>
       ) : (
