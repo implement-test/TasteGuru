@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { askConfirm, toast } from '@/client/components/Overlays'
 import { Camera, ChevronLeft, ChevronRight, ImagePlus, Star, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject, type UIEvent } from 'react'
 import { Button } from '@/client/components/ui/button'
@@ -56,6 +57,7 @@ function Viewer({ food, start, onClose }: { food: FoodDetail; start: number; onC
   const refresh = () => qc.invalidateQueries({ queryKey: queryKeys.food(food.id) })
   const remove = useMutation({
     mutationFn: (imageId: string) => api<void>(`/api/foods/${food.id}/images/${imageId}`, { method: 'DELETE' }),
+    onSuccess: () => toast('사진을 지웠어요'),
     onSettled: refresh,
   })
   const makePrimary = useMutation({
@@ -63,6 +65,7 @@ function Viewer({ food, start, onClose }: { food: FoodDetail; start: number; onC
     onSuccess: () => {
       setIndex(0)
       strip.current?.scrollTo({ left: 0 })
+      toast('대표 사진으로 정했어요')
     },
     onSettled: refresh,
   })
@@ -108,7 +111,7 @@ function Viewer({ food, start, onClose }: { food: FoodDetail; start: number; onC
         {food.canEdit && (
           <button
             type="button"
-            onClick={() => confirm('이 사진을 지울까요?') && remove.mutate(current.id)}
+            onClick={async () => (await askConfirm({ title: '이 사진을 지울까요?' })) && remove.mutate(current.id)}
             disabled={remove.isPending}
             className="flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-[#ff9c94]"
           >
@@ -148,6 +151,7 @@ export function Gallery({ food, viewer, setViewer }: { food: FoodDetail; viewer:
     mutationFn: async (files: File[]) => {
       for (const f of files) await uploadImage(food.id, await compressImage(f))
     },
+    onSuccess: (_, files) => toast(files.length > 1 ? `사진 ${files.length}장을 올렸어요` : '사진을 올렸어요'),
     onSettled: refresh,
   })
   const canAdd = images.length < MAX_IMAGES

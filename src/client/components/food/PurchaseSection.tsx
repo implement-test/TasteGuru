@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { askConfirm, toast } from '@/client/components/Overlays'
 import { ExternalLink, Pencil, Plus, ShoppingBag, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { cn } from '@/client/lib/cn'
@@ -93,6 +94,7 @@ function PurchaseForm({ foodId, initial, last, onDone }: { foodId: string; initi
         : api(`/api/foods/${foodId}/purchases`, { method: 'POST', body: JSON.stringify(body) })
     },
     onSuccess: () => {
+      toast(initial ? '구입 내역을 고쳤어요' : '구입 내역을 적었어요')
       qc.invalidateQueries({ queryKey: queryKeys.food(foodId) })
       qc.invalidateQueries({ queryKey: queryKeys.purchasePlaces })
       onDone()
@@ -194,7 +196,10 @@ function PurchaseItem({ foodId, p, onEdit }: { foodId: string; p: PurchaseView; 
   const qc = useQueryClient()
   const remove = useMutation({
     mutationFn: () => api<void>(`/api/foods/${foodId}/purchases/${p.id}`, { method: 'DELETE' }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.food(foodId) }),
+    onSuccess: () => {
+      toast('구입 내역을 지웠어요')
+      qc.invalidateQueries({ queryKey: queryKeys.food(foodId) })
+    },
   })
   const link = placeLink(p.place)
   const amount = [p.volume, p.quantity != null ? `${p.quantity}개` : null].filter(Boolean).join(' × ')
@@ -230,7 +235,7 @@ function PurchaseItem({ foodId, p, onEdit }: { foodId: string; p: PurchaseView; 
             <Button size="sm" variant="ghost" onClick={onEdit}>
               <Pencil size={14} aria-hidden /> 수정
             </Button>
-            <Button size="sm" variant="ghost" className="text-danger" disabled={remove.isPending} onClick={() => confirm('이 구입 내역을 지울까요?') && remove.mutate()}>
+            <Button size="sm" variant="ghost" className="text-danger" disabled={remove.isPending} onClick={async () => (await askConfirm({ title: '이 구입 내역을 지울까요?' })) && remove.mutate()}>
               <Trash2 size={14} aria-hidden /> 지우기
             </Button>
           </>

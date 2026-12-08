@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { StackSkeleton } from '@/client/components/Skeleton'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { FoodFields, toFoodBody, type FoodFieldValues } from '@/client/components/food/FoodFields'
@@ -68,7 +69,7 @@ function EditForm({ food }: { food: FoodDetail }) {
 export function FoodEditPage() {
   const { id = '' } = useParams()
   const { data, isPending } = useFood(id)
-  if (isPending) return <p role="status">불러오는 중…</p>
+  if (isPending) return <StackSkeleton count={3} />
   if (!data || !data.food.canEdit) return <Navigate to={`/foods/${id}`} replace />
   return (
     <>

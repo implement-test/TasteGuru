@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { StackSkeleton } from '@/client/components/Skeleton'
 import { Link } from 'react-router'
 import { EmptyState } from '@/client/components/EmptyState'
 import { FoodImg } from '@/client/components/food/FoodImage'
@@ -85,9 +86,7 @@ export function MyRatingsPage() {
       {isError ? (
         <p className="text-danger">불러오지 못했어요.</p>
       ) : isPending ? (
-        <p className="text-muted" role="status">
-          불러오는 중…
-        </p>
+        <StackSkeleton count={4} />
       ) : !all.length ? (
         <EmptyState emoji="⭐" title="아직 평가한 음식이 없어요">
           <p className="mb-4">먹어 본 음식에 별점을 남겨 보세요.</p>

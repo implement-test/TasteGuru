@@ -1,4 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { DetailSkeleton } from '@/client/components/Skeleton'
+import { askConfirm, toast } from '@/client/components/Overlays'
 import { ChevronDown, Images, Pencil, Star, Tags, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { BackLink } from '@/client/components/BackLink'
@@ -28,6 +30,7 @@ function TagSection({ food }: { food: FoodDetail }) {
   const save = useMutation({
     mutationFn: (tagIds: string[]) => api<Tag[]>(`/api/foods/${food.id}/tags`, { method: 'PUT', body: JSON.stringify({ tagIds }) }),
     onSuccess: (tags) => {
+      toast('태그를 저장했어요')
       // 저장 직후 예전 태그가 잠깐 보이지 않게 바로 반영
       qc.setQueryData<{ food: FoodDetail; attributes: TasteAttribute[] }>(queryKeys.food(food.id), (d) => (d ? { ...d, food: { ...d.food, tags } } : d))
       qc.invalidateQueries({ queryKey: queryKeys.foods })
@@ -90,7 +93,7 @@ function TasteProfile({ attributes, stats }: { attributes: TasteAttribute[]; sta
               {a.name}
             </span>
             <span className="h-4 overflow-hidden rounded-full border-2 border-line bg-surface-2" aria-hidden>
-              <span className="block h-full bg-primary" style={{ width: `${((avg ?? 0) / 5) * 100}%` }} />
+              <span className="block h-full bg-bar" style={{ width: `${((avg ?? 0) / 5) * 100}%` }} />
             </span>
             <span className="text-right text-sm">
               {avg == null ? (
@@ -120,6 +123,7 @@ function RatingForm({ food, attributes, onDone }: { food: FoodDetail; attributes
   const save = useMutation({
     mutationFn: () => api(`/api/foods/${food.id}/rating`, { method: 'PUT', body: JSON.stringify({ overall, scores, memo }) }),
     onSuccess: () => {
+      toast(mine ? '평가를 고쳤어요' : '평가를 저장했어요')
       qc.invalidateQueries({ queryKey: queryKeys.food(food.id) })
       qc.invalidateQueries({ queryKey: queryKeys.foods })
       qc.invalidateQueries({ queryKey: queryKeys.myRatings })
@@ -130,6 +134,7 @@ function RatingForm({ food, attributes, onDone }: { food: FoodDetail; attributes
   const remove = useMutation({
     mutationFn: () => api<void>(`/api/foods/${food.id}/rating`, { method: 'DELETE' }),
     onSuccess: () => {
+      toast('내 평가를 지웠어요')
       qc.invalidateQueries({ queryKey: queryKeys.food(food.id) })
       qc.invalidateQueries({ queryKey: queryKeys.foods })
       qc.invalidateQueries({ queryKey: queryKeys.myRatings })
@@ -211,7 +216,7 @@ function RatingForm({ food, attributes, onDone }: { food: FoodDetail; attributes
             <Button variant="secondary" onClick={onDone}>
               취소
             </Button>
-            <Button variant="ghost" className="ml-auto text-danger" onClick={() => confirm('내 평가를 지울까요?') && remove.mutate()}>
+            <Button variant="ghost" className="ml-auto text-danger" onClick={async () => (await askConfirm({ title: '내 평가를 지울까요?' })) && remove.mutate()}>
               평가 지우기
             </Button>
           </>
@@ -286,6 +291,7 @@ export function FoodDetailPage() {
   const remove = useMutation({
     mutationFn: () => api<void>(`/api/foods/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
+      toast('음식을 지웠어요')
       qc.invalidateQueries({ queryKey: queryKeys.foods })
       qc.invalidateQueries({ queryKey: queryKeys.myRatings })
       qc.invalidateQueries({ queryKey: queryKeys.tags })
@@ -296,7 +302,7 @@ export function FoodDetailPage() {
     },
   })
 
-  if (isPending) return <p role="status">불러오는 중…</p>
+  if (isPending) return <DetailSkeleton />
   if (error || !data) {
     return (
       <EmptyState level={1} emoji="🍽️" title={error instanceof HttpError && error.status === 404 ? '음식을 찾을 수 없어요' : '불러오지 못했어요'}>
@@ -306,7 +312,7 @@ export function FoodDetailPage() {
   }
 
   const { food, attributes } = data
-  const askRemove = () => confirm(`‘${food.name}’을(를) 지울까요? 모든 평가와 사진도 함께 지워져요.`) && remove.mutate()
+  const askRemove = async () => (await askConfirm({ title: `‘${food.name}’을(를) 지울까요?`, message: '모든 평가와 사진도 함께 지워져요.' })) && remove.mutate()
   const others = food.ratings.filter((r) => r.userId !== food.myRating?.userId)
   const showForm = editing || !food.myRating
 
@@ -342,7 +348,7 @@ export function FoodDetailPage() {
         <Gallery food={food} viewer={viewer} setViewer={setViewer} />
         <div className="space-y-3">
           <KindBadge kind={food.kind} />
-          <h1 ref={titleRef} className="text-2xl leading-tight">{food.name}</h1>
+          <h1 ref={titleRef} className="font-sans text-2xl leading-tight font-bold tracking-normal">{food.name}</h1>
           {(food.brand || food.storeName) && <p className="text-lg text-muted">{food.brand ?? food.storeName}</p>}
           <button
             type="button"
