@@ -6,7 +6,9 @@ import {
   MAX_TAGS_PER_FOOD,
   UPLOAD_MAX_BYTES,
   UPLOAD_TYPES,
+  attributeAppliesTo,
   isFoodKind,
+  pickAnchors,
   validateFoodInput,
   validatePurchaseInput,
   validateRatingInput,
@@ -15,6 +17,7 @@ import {
   type AttributeStat,
   type FoodDetail,
   type FoodImage,
+  type FoodKind,
   type FoodSummary,
   type MyRatingItem,
   type PurchaseView,
@@ -65,12 +68,15 @@ export const imageSrc = (img: { storage: 'external' | 'r2'; location: string }) 
 
 export const round1 = (v: number | null) => (v == null ? null : Math.round(v * 10) / 10)
 
-export async function activeAttributes(db: Db): Promise<TasteAttribute[]> {
-  return db
-    .select({ id: tasteAttribute.id, name: tasteAttribute.name, emoji: tasteAttribute.emoji, guide: tasteAttribute.guide })
+/** 쓰는(숨기지 않은) 맛 항목. kind를 주면 그 음식 종류에서 평가하는 항목만 */
+export async function activeAttributes(db: Db, kind?: FoodKind): Promise<TasteAttribute[]> {
+  const rows = await db
+    .select({ id: tasteAttribute.id, name: tasteAttribute.name, emoji: tasteAttribute.emoji, guide: tasteAttribute.guide, kinds: tasteAttribute.kinds })
     .from(tasteAttribute)
     .where(eq(tasteAttribute.active, true))
     .orderBy(asc(tasteAttribute.position))
+  const attrs = rows.map((a) => ({ ...a, kinds: a.kinds?.length ? a.kinds : null }))
+  return kind ? attrs.filter((a) => attributeAppliesTo(a, kind)) : attrs
 }
 
 async function loadFood(db: Db, id: string) {
@@ -100,6 +106,17 @@ async function renumber(db: Db, foodId: string, orderedIds: string[]) {
 export const foods = new Hono<AppEnv>()
 
 foods.get('/attributes', async (c) => c.json(await activeAttributes(getDb(c.env.DB))))
+
+// 우리 집 기준 음식: 항목별로 그룹 평균 강도가 1·3·5에 가까운 음식 (평가할 때 기준 설명 옆에 보여 줌)
+foods.get('/attributes/anchors', async (c) => {
+  const db = getDb(c.env.DB)
+  const rows = await db
+    .select({ foodId: ratingScore.foodId, name: food.name, attributeId: ratingScore.attributeId, avg: sql<number>`avg(${ratingScore.value})`, count: sql<number>`count(*)` })
+    .from(ratingScore)
+    .innerJoin(food, eq(ratingScore.foodId, food.id))
+    .groupBy(ratingScore.foodId, ratingScore.attributeId)
+  return c.json(pickAnchors(rows))
+})
 
 /** 음식별 태그 (D1 바인딩 변수 한도 때문에 나눠서 조회) */
 export async function tagsByFood(db: Db, foodIds: string[]): Promise<Map<string, Tag[]>> {
@@ -290,7 +307,7 @@ foods.get('/foods/:id', async (c) => {
 
   const [images, attrs, ratingRows, scoreRows, creator, tagMap, purchaseRows] = await Promise.all([
     db.select().from(foodImage).where(eq(foodImage.foodId, f.id)).orderBy(asc(foodImage.position)),
-    activeAttributes(db),
+    activeAttributes(db, f.kind),
     db
       .select({ r: rating, nickname: user.nickname, name: user.name, image: user.image })
       .from(rating)
@@ -409,7 +426,7 @@ foods.put('/foods/:id/rating', async (c) => {
   const me = c.get('user')
   const f = await loadFood(db, c.req.param('id'))
   if (!f) return fail(c, 404, 'food_not_found', '음식을 찾을 수 없어요.')
-  const attrs = await activeAttributes(db)
+  const attrs = await activeAttributes(db, f.kind)
   const parsed = validateRatingInput(
     await c.req.json().catch(() => null),
     attrs.map((a) => a.id),
@@ -423,8 +440,22 @@ foods.put('/foods/:id/rating', async (c) => {
       .insert(rating)
       .values({ foodId: f.id, userId: me.id, overall, memo: memo ?? null, createdAt: now, updatedAt: now })
       .onConflictDoUpdate({ target: [rating.foodId, rating.userId], set: { overall, memo: memo ?? null, updatedAt: now } }),
-    // 덮어쓰기: 기존 맛 점수를 지우고 이번에 매긴 것만 저장
-    db.delete(ratingScore).where(and(eq(ratingScore.foodId, f.id), eq(ratingScore.userId, me.id))),
+    // 덮어쓰기: 지금 평가하는 항목의 기존 점수를 지우고 이번에 매긴 것만 저장.
+    // 숨긴 항목·다른 종류용 항목의 점수는 남겨 둔다 (다시 켜거나 종류를 되돌리면 그대로 보이게)
+    ...(attrs.length
+      ? [
+          db.delete(ratingScore).where(
+            and(
+              eq(ratingScore.foodId, f.id),
+              eq(ratingScore.userId, me.id),
+              inArray(
+                ratingScore.attributeId,
+                attrs.map((a) => a.id),
+              ),
+            ),
+          ),
+        ]
+      : []),
     ...given.map(([attributeId, value]) => db.insert(ratingScore).values({ foodId: f.id, userId: me.id, attributeId, value })),
   ])
   return c.json({ ok: true })
@@ -436,7 +467,7 @@ foods.patch('/foods/:id/rating', async (c) => {
   const me = c.get('user')
   const f = await loadFood(db, c.req.param('id'))
   if (!f) return fail(c, 404, 'food_not_found', '음식을 찾을 수 없어요.')
-  const attrs = await activeAttributes(db)
+  const attrs = await activeAttributes(db, f.kind)
   const parsed = validateRatingPatch(
     await c.req.json().catch(() => null),
     attrs.map((a) => a.id),

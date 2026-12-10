@@ -129,7 +129,7 @@ export function SettingsPage() {
           </Link>
           {me?.role === 'admin' && (
             <Link to="/admin" className="flex min-h-12 items-center justify-between rounded-xl px-3 text-ink no-underline hover:bg-surface-2">
-              <span>멤버·초대 관리</span>
+              <span>관리자 설정 (멤버·초대·맛 항목·백업)</span>
               <ChevronRight size={18} aria-hidden />
             </Link>
           )}

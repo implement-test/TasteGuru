@@ -26,9 +26,11 @@ describe('음식 등록', () => {
     expect((await call('/api/foods')).status).toBe(401)
   })
 
-  it('기본 맛 항목 8개가 있다', async () => {
+  it('기본 맛 항목 8개 + 종류별 항목 4개가 있다', async () => {
     const attrs = (await (await call('/api/attributes', { cookie: member })).json()) as TasteAttribute[]
-    expect(attrs.map((a) => a.id)).toEqual(['sweet', 'salty', 'spicy', 'sour', 'bitter', 'umami', 'greasy', 'texture'])
+    expect(attrs.map((a) => a.id)).toEqual(['sweet', 'salty', 'spicy', 'sour', 'bitter', 'umami', 'greasy', 'texture', 'cook_ease', 'portion', 'packaging', 'rebuy'])
+    expect(attrs.find((a) => a.id === 'sweet')?.kinds).toBeNull()
+    expect(attrs.find((a) => a.id === 'portion')?.kinds).toEqual(['delivery'])
   })
 
   it('입력 검증: 이름 필수, 배달/외식은 가게 이름 필수, 가격·링크 형식', async () => {

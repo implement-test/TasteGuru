@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, Download, Share2 } from 'lucide-react'
 import { useState } from 'react'
+import { AttributesCard } from '@/client/components/AttributesCard'
 import { Badge } from '@/client/components/ui/badge'
 import { Button } from '@/client/components/ui/button'
 import { Card, CardTitle } from '@/client/components/ui/card'
@@ -133,7 +134,7 @@ export function AdminPage() {
 
   return (
     <>
-      <h1 className="mb-6 text-2xl max-md:sr-only">멤버·초대 관리</h1>
+      <h1 className="mb-6 text-2xl max-md:sr-only">관리자 설정</h1>
       <div className="space-y-6">
         <Card>
           <CardTitle>초대 링크</CardTitle>
@@ -171,6 +172,8 @@ export function AdminPage() {
             </ul>
           )}
         </Card>
+
+        <AttributesCard />
 
         <BackupCard />
 

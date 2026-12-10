@@ -18,7 +18,7 @@ import { createPortal } from 'react-dom'
 import { Menu } from '@/client/components/ui/menu'
 import { shortDate } from '@/client/lib/format'
 import { COMPARISON_DESC_MAX, COMPARISON_TITLE_MAX, MAX_COMPARISON_ITEMS, type ComparisonDetail, type ComparisonFood } from '@/shared/comparison'
-import type { TasteAttribute } from '@/shared/food'
+import { attributeAppliesTo, type TasteAttribute } from '@/shared/food'
 
 type Mode = 'avg' | 'mine'
 type Data = { comparison: ComparisonDetail; attributes: TasteAttribute[] }
@@ -252,7 +252,9 @@ function CompareTable({ data, mode }: { data: Data; mode: Mode }) {
                 </td>
               ))}
             </tr>
-            {attributes.map((a) => (
+            {attributes
+              .filter((a) => items.some((f) => attributeAppliesTo(a, f.kind)))
+              .map((a) => (
               <tr key={a.id} className="border-b-2 border-line/15 last:border-b-0">
                 <th scope="row" className="sticky left-0 z-[1] bg-surface px-2 py-1.5 text-left font-medium">
                   <span className="flex items-center gap-1 whitespace-nowrap">
@@ -264,6 +266,14 @@ function CompareTable({ data, mode }: { data: Data; mode: Mode }) {
                   const stat = f.attributeStats.find((s) => s.attributeId === a.id)
                   const mine = f.myRating?.scores[a.id] ?? null
                   const value = mode === 'avg' ? (stat?.avg ?? null) : mine
+                  // 이 음식 종류에서는 평가하지 않는 항목 (예: 밀키트의 '조리 편의'를 배달 음식 칸에서)
+                  if (!attributeAppliesTo(a, f.kind)) {
+                    return (
+                      <td key={f.id} className="border-l-2 border-line/15 bg-surface-2/60 px-2 py-1.5 text-xs whitespace-nowrap text-muted">
+                        해당 없음
+                      </td>
+                    )
+                  }
                   return (
                     <td key={f.id} className="border-l-2 border-line/15 px-2 py-1.5" style={heat(value)}>
                       {mode === 'avg' ? (
