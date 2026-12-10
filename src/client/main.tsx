@@ -42,7 +42,7 @@ const router = createBrowserRouter([
           { path: 'tags', element: <TagsPage />, handle: { title: '태그 관리', back: '/' } },
           { path: 'settings', element: <SettingsPage />, handle: { title: '설정' } },
           { path: 'changelog', element: <ChangelogPage />, handle: { title: '업데이트 내역', back: '/settings' } },
-          { element: <RequireAdmin />, children: [{ path: 'admin', element: <AdminPage />, handle: { title: '멤버·초대 관리', back: '/settings' } }] },
+          { element: <RequireAdmin />, children: [{ path: 'admin', element: <AdminPage />, handle: { title: '관리자 설정', back: '/settings' } }] },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

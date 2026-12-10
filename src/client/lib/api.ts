@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import type { FoodDetail, FoodKind, FoodSummary, MyRatingItem, TagItem, TasteAttribute } from '@/shared/food'
+import type { AttributeAnchors, FoodDetail, FoodKind, FoodSummary, MyRatingItem, TagItem, TasteAttribute } from '@/shared/food'
 import type { ComparisonDetail, ComparisonSummary } from '@/shared/comparison'
 import type { ApiError, AppConfig, Me } from '@/shared/types'
 
@@ -34,6 +34,8 @@ export const queryKeys = {
   invites: ['admin', 'invites'] as const,
   backups: ['admin', 'backups'] as const,
   attributes: ['attributes'] as const,
+  attributeAnchors: ['attributes', 'anchors'] as const,
+  adminAttributes: ['admin', 'attributes'] as const,
   foods: ['foods'] as const,
   tags: ['tags'] as const,
   myRatings: ['my-ratings'] as const,
@@ -112,6 +114,11 @@ export function useComparison(id: string) {
 
 export function useAttributes() {
   return useQuery({ queryKey: queryKeys.attributes, queryFn: () => api<TasteAttribute[]>('/api/attributes'), staleTime: 10 * 60_000 })
+}
+
+/** 우리 집 기준 음식 (맛 강도 설명 옆에 보여 줌) */
+export function useAttributeAnchors(enabled = true) {
+  return useQuery({ queryKey: queryKeys.attributeAnchors, queryFn: () => api<AttributeAnchors>('/api/attributes/anchors'), staleTime: 5 * 60_000, enabled })
 }
 
 export function useFood(id: string) {

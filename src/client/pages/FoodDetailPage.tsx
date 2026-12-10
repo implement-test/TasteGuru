@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { DetailSkeleton } from '@/client/components/Skeleton'
 import { askConfirm, toast } from '@/client/components/Overlays'
 import { ChevronDown, Images, Pencil, Star, Tags, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { BackLink } from '@/client/components/BackLink'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { EmptyState } from '@/client/components/EmptyState'
@@ -15,7 +15,7 @@ import { TagChip } from '@/client/components/tag/TagChip'
 import { TagPicker } from '@/client/components/tag/TagPicker'
 import { Button } from '@/client/components/ui/button'
 import { Card, CardTitle } from '@/client/components/ui/card'
-import { api, HttpError, queryKeys, useFood } from '@/client/lib/api'
+import { api, HttpError, queryKeys, useAttributeAnchors, useFood } from '@/client/lib/api'
 import { cn } from '@/client/lib/cn'
 import { shortDate } from '@/client/lib/format'
 import { useHeaderActionsSlot, useTitleWhenScrolledPast } from '@/client/lib/nav'
@@ -80,36 +80,61 @@ function TagSection({ food }: { food: FoodDetail }) {
   )
 }
 
-function TasteProfile({ attributes, stats }: { attributes: TasteAttribute[]; stats: AttributeStat[] }) {
+/** 맛 프로필: 그룹 평균 막대 + 내 값(◆). 내 값은 색이 아니라 모양과 글자로 구분한다 */
+function TasteProfile({ attributes, stats, mine }: { attributes: TasteAttribute[]; stats: AttributeStat[]; mine?: Record<string, number> }) {
+  const hasMine = attributes.some((a) => mine?.[a.id] != null)
   return (
-    <ul className="space-y-2.5">
-      {attributes.map((a) => {
-        const s = stats.find((x) => x.attributeId === a.id)
-        const avg = s?.avg ?? null
-        return (
-          <li key={a.id} className="grid grid-cols-[6.5rem_1fr_4.5rem] items-center gap-2">
-            <span className="flex items-center gap-1.5 font-medium">
-              <span aria-hidden>{a.emoji}</span>
-              {a.name}
-            </span>
-            <span className="h-4 overflow-hidden rounded-full border-2 border-line bg-surface-2" aria-hidden>
-              <span className="block h-full bg-bar" style={{ width: `${((avg ?? 0) / 5) * 100}%` }} />
-            </span>
-            <span className="text-right text-sm">
-              {avg == null ? (
-                <span className="text-muted">–</span>
-              ) : (
-                <>
-                  <span className="font-semibold">{avg}</span> <span className="text-muted">({s?.count}명)</span>
-                </>
-              )}
-              <span className="sr-only">{avg == null ? `${a.name} 평가 없음` : `${a.name} 강도 5 중 ${avg}, ${s?.count}명 평가`}</span>
-            </span>
-          </li>
-        )
-      })}
-    </ul>
+    <>
+      {hasMine && (
+        <p className="mb-2 flex items-center gap-1.5 text-xs text-muted" aria-hidden>
+          <span className="inline-block h-2.5 w-5 rounded-full border border-line bg-bar" /> 그룹 평균
+          <Diamond className="ml-2" /> 내 강도
+        </p>
+      )}
+      <ul className="space-y-2.5">
+        {attributes.map((a) => {
+          const s = stats.find((x) => x.attributeId === a.id)
+          const avg = s?.avg ?? null
+          const my = mine?.[a.id] ?? null
+          return (
+            <li key={a.id} className="grid grid-cols-[6.5rem_1fr_4.5rem] items-center gap-2">
+              <span className="flex items-center gap-1.5 font-medium">
+                <span aria-hidden>{a.emoji}</span>
+                {a.name}
+              </span>
+              <span className="relative h-4" aria-hidden>
+                <span className="block h-full overflow-hidden rounded-full border-2 border-line bg-surface-2">
+                  <span className="block h-full bg-bar" style={{ width: `${((avg ?? 0) / 5) * 100}%` }} />
+                </span>
+                {my != null && (
+                  <Diamond className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: `clamp(0.4rem, ${(my / 5) * 100}%, calc(100% - 0.4rem))` }} />
+                )}
+              </span>
+              <span className="text-right text-sm leading-tight">
+                {avg == null ? (
+                  <span className="text-muted">–</span>
+                ) : (
+                  <>
+                    <span className="font-semibold">{avg}</span> <span className="text-muted">({s?.count}명)</span>
+                  </>
+                )}
+                {my != null && <span className="block text-xs text-muted">◆ 나 {my}</span>}
+                <span className="sr-only">
+                  {avg == null ? `${a.name} 평가 없음` : `${a.name} 강도 5 중 ${avg}, ${s?.count}명 평가`}
+                  {my != null ? `, 내 강도 ${my}` : ''}
+                </span>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </>
   )
+}
+
+/** 내 강도 표시(마름모). 진한 글자색 채움 + 바탕색 테두리라 막대 위에서도 보인다 */
+function Diamond({ className, style }: { className?: string; style?: CSSProperties }) {
+  return <span className={cn('inline-block size-3 rotate-45 rounded-[2px] border-2 border-surface bg-ink', className)} style={style} />
 }
 
 function RatingForm({ food, attributes, onDone }: { food: FoodDetail; attributes: TasteAttribute[]; onDone: () => void }) {
@@ -119,6 +144,13 @@ function RatingForm({ food, attributes, onDone }: { food: FoodDetail; attributes
   const [scores, setScores] = useState<Record<string, number | null>>(() => Object.fromEntries(attributes.map((a) => [a.id, mine?.scores[a.id] ?? null])))
   const [memo, setMemo] = useState(mine?.memo ?? '')
   const [intensityOpen, setIntensityOpen] = useState(false)
+  // 우리 집 기준 음식: 이 음식은 빼고 단계마다 가장 가까운 음식 하나
+  const anchors = useAttributeAnchors(intensityOpen)
+  const anchorsFor = (attributeId: string) =>
+    (anchors.data?.[attributeId] ?? []).flatMap((l) => {
+      const f = l.foods.find((x) => x.id !== food.id)
+      return f ? [{ level: l.level, name: f.name }] : []
+    })
   const givenCount = attributes.filter((a) => scores[a.id] != null).length
   const save = useMutation({
     mutationFn: () => api(`/api/foods/${food.id}/rating`, { method: 'PUT', body: JSON.stringify({ overall, scores, memo }) }),
@@ -128,6 +160,7 @@ function RatingForm({ food, attributes, onDone }: { food: FoodDetail; attributes
       qc.invalidateQueries({ queryKey: queryKeys.foods })
       qc.invalidateQueries({ queryKey: queryKeys.myRatings })
       qc.invalidateQueries({ queryKey: ['comparison'] })
+      qc.invalidateQueries({ queryKey: queryKeys.attributeAnchors })
       onDone()
     },
   })
@@ -139,6 +172,7 @@ function RatingForm({ food, attributes, onDone }: { food: FoodDetail; attributes
       qc.invalidateQueries({ queryKey: queryKeys.foods })
       qc.invalidateQueries({ queryKey: queryKeys.myRatings })
       qc.invalidateQueries({ queryKey: ['comparison'] })
+      qc.invalidateQueries({ queryKey: queryKeys.attributeAnchors })
       onDone()
     },
   })
@@ -179,7 +213,13 @@ function RatingForm({ food, attributes, onDone }: { food: FoodDetail; attributes
           <div id="intensity-fields" className="space-y-4 px-3 pb-4">
             <p className="text-sm text-muted">아는 항목만 골라도 돼요.</p>
             {attributes.map((a) => (
-              <IntensityInput key={a.id} attribute={a} value={scores[a.id] ?? null} onChange={(v) => setScores((s) => ({ ...s, [a.id]: v }))} />
+              <IntensityInput
+                key={a.id}
+                attribute={a}
+                anchors={anchorsFor(a.id)}
+                value={scores[a.id] ?? null}
+                onChange={(v) => setScores((s) => ({ ...s, [a.id]: v }))}
+              />
             ))}
           </div>
         )}
@@ -419,7 +459,7 @@ export function FoodDetailPage() {
         {food.ratingCount > 0 && (
           <>
             <h3 className="mb-3 text-base">맛 프로필 (평균 강도)</h3>
-            <TasteProfile attributes={attributes} stats={food.attributeStats} />
+            <TasteProfile attributes={attributes} stats={food.attributeStats} mine={food.myRating?.scores} />
           </>
         )}
       </Card>

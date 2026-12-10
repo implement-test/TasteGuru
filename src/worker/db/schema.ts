@@ -156,6 +156,8 @@ export const tasteAttribute = sqliteTable('taste_attribute', {
   guide: text('guide'),
   position: integer('position').notNull(),
   active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  /** 이 항목을 평가하는 음식 종류(JSON 배열). null이면 모든 종류 */
+  kinds: text('kinds', { mode: 'json' }).$type<(typeof FOOD_KINDS)[number][]>(),
 })
 
 /** 1인 1평가. 다시 평가하면 덮어쓴다 */

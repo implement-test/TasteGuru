@@ -53,7 +53,34 @@ export interface TasteAttribute {
   name: string
   emoji: string
   guide: string | null
+  /** 이 항목을 평가하는 음식 종류. null이면 모든 종류 */
+  kinds: FoodKind[] | null
 }
+
+/** 이 음식 종류에서 평가하는 항목인지 */
+export const attributeAppliesTo = (a: Pick<TasteAttribute, 'kinds'>, kind: FoodKind) => !a.kinds || a.kinds.includes(kind)
+
+/** 관리자 맛 항목 관리용 (숨긴 항목 포함) */
+export interface AttributeAdminItem extends TasteAttribute {
+  active: boolean
+  /** 이 항목에 매겨진 점수 수. 0이면 지울 수 있다 */
+  scoreCount: number
+}
+
+export interface AttributeInput {
+  name: string
+  emoji: string
+  guide: string | null
+  kinds: FoodKind[] | null
+}
+
+/** 우리 집 기준 음식: 그룹 평균 강도가 기준 단계(1·3·5)에 가까운 음식. 항목 id → 단계별 후보(가까운 순) */
+export type AttributeAnchors = Record<string, { level: number; foods: { id: string; name: string; avg: number }[] }[]>
+export const ANCHOR_LEVELS = [1, 3, 5] as const
+
+export const ATTR_NAME_MAX = 12
+export const ATTR_EMOJI_MAX = 8
+export const ATTR_GUIDE_MAX = 100
 
 export interface FoodImage {
   id: string
@@ -420,4 +447,59 @@ export interface ProductSearchResponse {
   items: ProductCandidate[]
   page: number
   hasMore: boolean
+}
+
+/** 맛 항목 입력 검증. partial이면 수정용(보낸 필드만) */
+export function validateAttributeInput(raw: unknown, partial = false): Validated<Partial<AttributeInput> & { active?: boolean }> {
+  if (!raw || typeof raw !== 'object') return { ok: false, message: '입력 형식이 올바르지 않아요.' }
+  const r = raw as Record<string, unknown>
+  const out: Partial<AttributeInput> & { active?: boolean } = {}
+  if (r.name !== undefined || !partial) {
+    const name = str(r.name, ATTR_NAME_MAX)
+    if (!name) return { ok: false, message: `항목 이름은 1~${ATTR_NAME_MAX}자로 입력해 주세요.` }
+    out.name = name
+  }
+  if (r.emoji !== undefined || !partial) {
+    const emoji = typeof r.emoji === 'string' ? r.emoji.trim() : ''
+    if (!emoji || emoji.length > ATTR_EMOJI_MAX || /\s/.test(emoji)) return { ok: false, message: '아이콘(이모지) 하나를 넣어 주세요.' }
+    out.emoji = emoji
+  }
+  if (r.guide !== undefined || !partial) {
+    const guide = str(r.guide ?? null, ATTR_GUIDE_MAX)
+    if (guide === undefined) return { ok: false, message: `기준 설명은 ${ATTR_GUIDE_MAX}자까지 쓸 수 있어요.` }
+    out.guide = guide
+  }
+  if (r.kinds !== undefined || !partial) {
+    const k = r.kinds ?? null
+    if (k === null) out.kinds = null
+    else if (Array.isArray(k) && k.length && k.every(isFoodKind)) {
+      const kinds = (['product', 'meal_kit', 'delivery'] as const).filter((x) => k.includes(x))
+      out.kinds = kinds.length === 3 ? null : kinds
+    } else return { ok: false, message: '평가할 음식 종류를 하나 이상 골라 주세요.' }
+  }
+  if (r.active !== undefined) {
+    if (!partial || typeof r.active !== 'boolean') return { ok: false, message: '입력 형식이 올바르지 않아요.' }
+    out.active = r.active
+  }
+  if (partial && !Object.keys(out).length) return { ok: false, message: '바꿀 내용이 없어요.' }
+  return { ok: true, value: out }
+}
+
+/** 그룹 평균(항목별)에서 단계별 기준 음식 고르기: 평균이 단계 ±0.5 안이면 가까운 순, 같으면 평가 인원 많은 순 */
+export function pickAnchors(rows: { foodId: string; name: string; attributeId: string; avg: number; count: number }[], perLevel = 2): AttributeAnchors {
+  const out: AttributeAnchors = {}
+  const byAttr = new Map<string, typeof rows>()
+  for (const r of rows) byAttr.set(r.attributeId, [...(byAttr.get(r.attributeId) ?? []), r])
+  for (const [attributeId, list] of byAttr) {
+    const levels = ANCHOR_LEVELS.map((level) => ({
+      level,
+      foods: list
+        .filter((r) => Math.abs(r.avg - level) <= 0.5)
+        .sort((a, b) => Math.abs(a.avg - level) - Math.abs(b.avg - level) || b.count - a.count || a.name.localeCompare(b.name))
+        .slice(0, perLevel)
+        .map((r) => ({ id: r.foodId, name: r.name, avg: Math.round(r.avg * 10) / 10 })),
+    })).filter((l) => l.foods.length)
+    if (levels.length) out[attributeId] = levels
+  }
+  return out
 }
